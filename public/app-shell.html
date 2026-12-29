@@ -1,0 +1,88 @@
+<div class="app-shell">
+    <nav class="server-rail" aria-label="Servers">
+      <a class="brand-mark" href="/app" aria-label="KAVARE home">K</a>
+      <div class="rail-separator"></div>
+      <div id="serverRail" class="server-list"></div>
+      <button id="addServerButton" class="server-add" type="button" title="Create or join a server">+</button>
+      <button id="userSettingsButton" class="rail-settings" type="button" title="Account settings">⚙</button>
+    </nav>
+
+    <aside class="channel-sidebar">
+      <header class="workspace-heading">
+        <button id="activeServerMenu" class="workspace-select" type="button">
+          <span id="activeServerIcon" class="workspace-icon">K</span>
+          <span class="workspace-copy"><strong id="activeServerName">Your spaces</strong><small>KAVARE community</small></span>
+          <span class="chevron">⌄</span>
+        </button>
+      </header>
+      <div class="side-scroll">
+        <button id="friendsNav" class="main-nav active" type="button"><span class="nav-icon">♧</span>Friends<span id="friendCount" class="nav-count"></span></button>
+        <div class="nav-caption"><span>Direct messages</span><span class="nav-tools"><button id="createGroupDmButton" type="button" class="tiny-action" title="New group chat">♧</button><button id="addFriendButton" type="button" class="tiny-action" title="Add friend">＋</button></span></div>
+        <div id="dmList" class="dm-list"></div>
+        <div class="nav-caption channel-caption"><span>Text channels</span><span class="nav-tools"><button id="addTextCategory" class="tiny-action manager-only" type="button" title="Add text category">▤</button><button id="addTextChannel" class="tiny-action manager-only" type="button" title="Add text channel">＋</button></span></div>
+        <div id="textChannels" class="channel-list"></div>
+        <div class="nav-caption"><span>Voice channels</span><span class="nav-tools"><button id="addVoiceCategory" class="tiny-action manager-only" type="button" title="Add voice category">▤</button><button id="addVoiceChannel" class="tiny-action manager-only" type="button" title="Add voice channel">＋</button></span></div>
+        <div id="voiceChannels" class="channel-list"></div>
+        <div class="voice-card" id="voiceCard" hidden>
+          <div class="voice-card-top"><span class="online-dot"></span><span id="voiceCardLabel">VOICE CONNECTED</span><button id="leaveVoice" type="button" title="Leave voice">×</button></div>
+          <strong id="voiceChannelName">Lounge</strong>
+          <div class="voice-card-controls"><button id="voiceMute" type="button">Mic</button><button id="voiceDeafen" type="button">Audio</button><button id="voiceCamera" type="button">Camera</button><button id="voiceShare" type="button">Share</button></div>
+        </div>
+      </div>
+      <footer class="account-bar">
+        <div id="accountAvatar" class="avatar account-avatar"></div>
+        <div class="account-copy"><strong id="accountName">KAVARE</strong><small id="accountStatus">Online</small></div>
+        <button id="accountMenuButton" type="button" class="account-menu" title="Account settings">⚙</button>
+      </footer>
+    </aside>
+
+    <main class="main-view">
+      <header class="main-header">
+        <div class="channel-heading"><span id="channelGlyph" class="channel-glyph">#</span><div><h1 id="viewTitle">Friends</h1><p id="viewSubtitle">Your people are right here.</p></div></div>
+        <div class="header-actions">
+          <button id="inviteButton" class="subtle-button manager-only" type="button">Invite to server</button>
+          <button id="serverSettingsButton" class="icon-button manager-only" type="button" title="Server settings">⚙</button>
+          <button id="channelNotificationsButton" class="icon-button" type="button" title="Channel notifications" hidden>♩</button>
+          <button id="channelSettingsButton" class="icon-button manager-only" type="button" title="Channel settings">⋯</button>
+          <button id="dmSettingsButton" class="icon-button" type="button" title="Group chat settings" hidden>⋯</button>
+          <button id="dmVoiceCall" class="subtle-button" type="button" hidden>Voice call</button>
+          <button id="dmVideoCall" class="icon-button" type="button" title="Video call" hidden>▣</button>
+          <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Search KAVARE" autocomplete="off"><kbd>Ctrl K</kbd></label>
+        </div>
+      </header>
+
+      <section id="friendsView" class="friends-view" hidden>
+        <div class="friends-toolbar"><div class="friends-tabs"><button class="friend-tab active" data-friend-tab="all">All</button><button class="friend-tab" data-friend-tab="online">Online</button><button class="friend-tab" data-friend-tab="pending">Pending</button><button class="friend-tab" data-friend-tab="blocked">Blocked</button></div><button id="friendsAddButton" class="primary-button small" type="button">Add friend</button></div>
+        <div id="friendsContent" class="friends-content"></div>
+      </section>
+
+      <section id="channelView" class="channel-view">
+        <div id="dmCallInvite" class="dm-call-invite" hidden><span id="dmCallInviteText">Incoming call</span><button id="acceptDmCall" class="modal-button primary" type="button">Join</button><button id="declineDmCall" class="modal-button danger" type="button">Decline</button></div>
+        <div id="videoStage" class="video-stage" hidden><div id="videoGrid" class="video-grid"></div></div>
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <div id="typingIndicator" class="typing-indicator" hidden></div>
+        <button id="pinnedWrap" class="pinned-wrap" type="button" hidden><span class="pinned-label">✦ Pinned messages</span><span id="pinnedMessages" class="pinned-messages"></span></button>
+        <div id="replyBanner" class="reply-banner" hidden><span id="replyText"></span><button id="cancelReply" type="button" aria-label="Cancel reply">×</button></div>
+        <form id="messageForm" class="composer">
+          <button id="attachmentButton" class="composer-action" type="button" title="Attach file">＋</button>
+          <input id="attachmentInput" type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain,audio/mpeg,audio/ogg,video/mp4">
+          <input id="messageInput" autocomplete="off" maxlength="4000" placeholder="Message… (@username to mention)" aria-label="Message">
+          <button id="emojiButton" class="composer-action" type="button" title="Add emoji">☺</button>
+          <button class="send-button" type="submit" aria-label="Send message">➤</button>
+        </form>
+        <div class="chat-footer-line">Made for calm, clear conversation.</div>
+      </section>
+
+      <aside id="membersPanel" class="members-panel">
+        <div class="members-title">Members <span id="memberCount">0</span></div>
+        <div class="member-section-title">Online <span id="onlineCount">0</span></div>
+        <div id="membersList" class="members-list"></div>
+      </aside>
+    </main>
+  </div>
+
+  <dialog id="modal" class="modal">
+    <div class="modal-shell"><button id="modalClose" class="modal-close" type="button" aria-label="Close">×</button><div id="modalContent"></div></div>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="audioContainer" hidden></div>

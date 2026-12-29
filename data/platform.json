@@ -1,0 +1,333 @@
+{
+  "version": 1,
+  "users": {
+    "user_inw7BFzYbXU0": {
+      "id": "user_inw7BFzYbXU0",
+      "username": "KiaN",
+      "displayName": "KiaN",
+      "email": "kian.rabiei1387@gmail.com",
+      "passwordSalt": "991b5438db66055ae5daedea8e7c6b6f",
+      "passwordHash": "3e491819f944cc28a5d2b0ddb33d4690c9944cd5769d819c49771f0ba7c75abff3da0e454852036ef90a9b3971e8697efd0ff0eb1674b49622d4add7b3a862c7",
+      "status": "online",
+      "about": "",
+      "createdAt": "2026-12-28T11:56:04.038Z",
+      "avatarAttachmentId": "file_HcXFmXLInTlU"
+    }
+  },
+  "sessions": {
+    "session_rt_YF31Rq4Lv": {
+      "userId": "user_inw7BFzYbXU0",
+      "expiresAt": 1801050964038
+    },
+    "session_8l9pY4cHTA4W": {
+      "userId": "user_inw7BFzYbXU0",
+      "expiresAt": 1801050977951
+    },
+    "session_VZQ1VcDStxJp": {
+      "userId": "user_inw7BFzYbXU0",
+      "expiresAt": 1801052227223
+    },
+    "session_Ar6P3vwrW_IG": {
+      "userId": "user_inw7BFzYbXU0",
+      "expiresAt": 1801052779961
+    }
+  },
+  "servers": {
+    "server_kavare": {
+      "id": "server_kavare",
+      "name": "KAVARE Lounge",
+      "ownerId": "user_inw7BFzYbXU0",
+      "createdAt": "2026-12-28T09:47:22.394Z",
+      "icon": "K",
+      "description": "جایی برای گفتگوهای خوب"
+    },
+    "server_mG8dw1AOluOw": {
+      "id": "server_mG8dw1AOluOw",
+      "name": "KiaN",
+      "ownerId": "user_inw7BFzYbXU0",
+      "description": "sasa",
+      "createdAt": "2026-12-29T06:24:27.508Z",
+      "icon": "K"
+    }
+  },
+  "memberships": {
+    "server_kavare": {
+      "user_inw7BFzYbXU0": {
+        "userId": "user_inw7BFzYbXU0",
+        "roleIds": [
+          "role_everyone"
+        ],
+        "joinedAt": "2026-12-28T11:56:04.038Z"
+      }
+    },
+    "server_mG8dw1AOluOw": {
+      "user_inw7BFzYbXU0": {
+        "userId": "user_inw7BFzYbXU0",
+        "roleIds": [
+          "role_Q5eHRBMafDEf",
+          "role_VdfQRRHO8L22"
+        ],
+        "joinedAt": "2026-12-29T06:24:27.509Z"
+      }
+    }
+  },
+  "roles": {
+    "server_kavare": {
+      "role_everyone": {
+        "id": "role_everyone",
+        "name": "همه",
+        "color": "#89949D",
+        "permissions": [],
+        "position": 0
+      },
+      "role_dCkmBvkwBmbW": {
+        "id": "role_dCkmBvkwBmbW",
+        "name": "KiaN",
+        "color": "#ffffff",
+        "permissions": [
+          "manageChannels",
+          "manageRoles",
+          "manageMessages",
+          "manageMembers",
+          "invite"
+        ],
+        "position": 1
+      }
+    },
+    "server_mG8dw1AOluOw": {
+      "role_Q5eHRBMafDEf": {
+        "id": "role_Q5eHRBMafDEf",
+        "name": "همه",
+        "color": "#89949D",
+        "permissions": [],
+        "position": 0
+      },
+      "role_VdfQRRHO8L22": {
+        "id": "role_VdfQRRHO8L22",
+        "name": "مدیر",
+        "color": "#22CEBA",
+        "permissions": [
+          "manageChannels",
+          "manageRoles",
+          "manageMessages",
+          "manageMembers",
+          "invite"
+        ],
+        "position": 1
+      }
+    }
+  },
+  "bans": {
+    "server_kavare": {},
+    "server_mG8dw1AOluOw": {}
+  },
+  "auditLogs": {
+    "server_mG8dw1AOluOw": [
+      {
+        "id": "audit_u1RAePRk1byr",
+        "actorId": "user_inw7BFzYbXU0",
+        "actorName": "KiaN",
+        "action": "channel.update",
+        "targetId": "channel_x53vl6wNj0J6",
+        "targetName": "#test",
+        "reason": "",
+        "createdAt": "2026-12-29T06:25:07.887Z"
+      },
+      {
+        "id": "audit_6pInwc_-1ma2",
+        "actorId": "user_inw7BFzYbXU0",
+        "actorName": "KiaN",
+        "action": "channel.create",
+        "targetId": "channel_g4SfcFZdlz5_",
+        "targetName": "◉test",
+        "reason": "",
+        "createdAt": "2026-12-29T06:25:19.639Z"
+      }
+    ],
+    "server_kavare": [
+      {
+        "id": "audit_2Dwqmg2GiyGb",
+        "actorId": "user_inw7BFzYbXU0",
+        "actorName": "KiaN",
+        "action": "role.create",
+        "targetId": "role_dCkmBvkwBmbW",
+        "targetName": "KiaN",
+        "reason": "",
+        "createdAt": "2026-12-29T06:34:00.614Z"
+      },
+      {
+        "id": "audit_4bmVaK9YTF3T",
+        "actorId": "user_inw7BFzYbXU0",
+        "actorName": "KiaN",
+        "action": "channel.update",
+        "targetId": "channel_general",
+        "targetName": "#general",
+        "reason": "",
+        "createdAt": "2026-12-29T06:34:57.995Z"
+      },
+      {
+        "id": "audit_PQepWiz72ttX",
+        "actorId": "user_inw7BFzYbXU0",
+        "actorName": "KiaN",
+        "action": "channel.update",
+        "targetId": "channel_general",
+        "targetName": "#general",
+        "reason": "",
+        "createdAt": "2026-12-29T06:35:26.800Z"
+      }
+    ]
+  },
+  "channelActivity": {
+    "channel_general": {
+      "user_inw7BFzYbXU0": 1798460783770
+    }
+  },
+  "events": {},
+  "channels": {
+    "channel_general": {
+      "id": "channel_general",
+      "serverId": "server_kavare",
+      "name": "general",
+      "type": "text",
+      "topic": "گپ و گفت اینجاست",
+      "position": 0,
+      "createdAt": "2026-12-28T09:47:22.394Z",
+      "categoryId": "category_u31Kcq0ZLrRG",
+      "permissionOverrides": {}
+    },
+    "channel_lounge": {
+      "id": "channel_lounge",
+      "serverId": "server_kavare",
+      "name": "گفتگوی زنده",
+      "type": "voice",
+      "topic": "",
+      "position": 1,
+      "createdAt": "2026-12-28T09:47:22.394Z",
+      "categoryId": "category_O42kaUhK2D7l"
+    },
+    "category_u31Kcq0ZLrRG": {
+      "id": "category_u31Kcq0ZLrRG",
+      "serverId": "server_kavare",
+      "name": "متنی",
+      "type": "category",
+      "channelType": "text",
+      "position": 0,
+      "createdAt": "2026-12-28T11:00:05.687Z"
+    },
+    "category_O42kaUhK2D7l": {
+      "id": "category_O42kaUhK2D7l",
+      "serverId": "server_kavare",
+      "name": "صوتی",
+      "type": "category",
+      "channelType": "voice",
+      "position": 1,
+      "createdAt": "2026-12-28T11:00:05.688Z"
+    },
+    "category_EQQX7AIyoVO5": {
+      "id": "category_EQQX7AIyoVO5",
+      "serverId": "server_mG8dw1AOluOw",
+      "name": "متنی",
+      "type": "category",
+      "channelType": "text",
+      "position": 0,
+      "createdAt": "2026-12-29T06:24:27.509Z"
+    },
+    "category_sRakB9WW3MZH": {
+      "id": "category_sRakB9WW3MZH",
+      "serverId": "server_mG8dw1AOluOw",
+      "name": "صوتی",
+      "type": "category",
+      "channelType": "voice",
+      "position": 1,
+      "createdAt": "2026-12-29T06:24:27.509Z"
+    },
+    "channel_x53vl6wNj0J6": {
+      "id": "channel_x53vl6wNj0J6",
+      "serverId": "server_mG8dw1AOluOw",
+      "categoryId": "category_EQQX7AIyoVO5",
+      "name": "test",
+      "type": "text",
+      "topic": "",
+      "position": 0,
+      "createdAt": "2026-12-29T06:24:27.509Z",
+      "slowModeSeconds": 0
+    },
+    "channel_7n5PMXIsI0BR": {
+      "id": "channel_7n5PMXIsI0BR",
+      "serverId": "server_mG8dw1AOluOw",
+      "categoryId": "category_sRakB9WW3MZH",
+      "name": "lounge",
+      "type": "voice",
+      "topic": "",
+      "position": 0,
+      "createdAt": "2026-12-29T06:24:27.509Z"
+    },
+    "channel_g4SfcFZdlz5_": {
+      "id": "channel_g4SfcFZdlz5_",
+      "serverId": "server_mG8dw1AOluOw",
+      "categoryId": "category_sRakB9WW3MZH",
+      "name": "test",
+      "type": "voice",
+      "topic": "are",
+      "slowModeSeconds": 0,
+      "position": 1,
+      "createdAt": "2026-12-29T06:25:19.639Z"
+    }
+  },
+  "invites": {},
+  "messages": {
+    "message_biNYW13TnIyc": {
+      "id": "message_biNYW13TnIyc",
+      "serverId": "server_kavare",
+      "channelId": "channel_general",
+      "authorId": "user_inw7BFzYbXU0",
+      "authorName": "KiaN",
+      "text": "dsad",
+      "mentions": [],
+      "attachment": null,
+      "createdAt": "2026-12-28T12:26:23.770Z",
+      "editedAt": null,
+      "replyTo": null,
+      "reactions": {},
+      "pinned": false
+    }
+  },
+  "threads": {},
+  "attachments": {
+    "file_HcXFmXLInTlU": {
+      "id": "file_HcXFmXLInTlU",
+      "ownerId": "user_inw7BFzYbXU0",
+      "scope": "avatar",
+      "targetId": "user_inw7BFzYbXU0",
+      "name": "30653586-8a0d-46a0-82e6-ffb7b1ca4b4b.png",
+      "contentType": "image/png",
+      "size": 904226,
+      "createdAt": "2026-12-29T06:36:18.307Z"
+    }
+  },
+  "friends": {},
+  "blocks": {},
+  "friendRequests": {},
+  "dms": {},
+  "dmMessages": {},
+  "readStates": {
+    "user_inw7BFzYbXU0": {
+      "channels": {
+        "channel_general": {
+          "messageId": "message_biNYW13TnIyc",
+          "at": "2026-12-28T12:26:23.770Z"
+        }
+      },
+      "dms": {}
+    }
+  },
+  "userSettings": {
+    "user_inw7BFzYbXU0": {
+      "notifications": {
+        "mentionToasts": true,
+        "callToasts": true,
+        "desktopNotifications": false
+      }
+    }
+  }
+}

@@ -1,55 +1,48 @@
-# Voice Chat — JSON Edition
+# KAVARE
 
-نسخه بازسازی‌شده پروژه بدون MySQL.
+A Discord-style community app in Persian-first UI, using the KAVARE visual language: near-black canvas, teal actions, compact desktop navigation, and focused mobile layout.
 
-## نصب
+## Run locally
 
 ```bash
 npm install
-```
-
-## اجرا
-
-```bash
 npm start
 ```
 
-سایت:
+The browser UI is built with React and Vite. `npm start` builds the client, then starts the Express and Socket.IO server. For frontend work, run `npm start` in one terminal and `npm run dev` in another; Vite serves the React client on port 5173 and proxies API and Socket.IO traffic to port 3002.
 
-```text
-http://localhost:3002
-```
+Open `http://localhost:3002`. Accounts can be registered from the welcome screen. For multiple-user flows, open the app in another browser profile and register another account.
 
-## ذخیره اطلاعات
+## Included in this build
 
-پیام‌ها داخل این فایل ذخیره می‌شوند:
+- Account registration, login, logout, profile, and presence preference.
+- Uploadable 2 MB profile avatars served through an authenticated endpoint and refreshed across connected clients.
+- Saved mention and incoming-call toast preferences, plus optional browser desktop notifications.
+- Member profile cards from message authors and server members, with friend, DM, block, role, kick, and ban actions where available.
+- Persistent servers, categorized text and voice channels, role-based channel visibility, message, and voice access controls.
+- Custom server icons with authenticated delivery and live updates for server members.
+- Persistent channel and category ordering, including moving channels between compatible categories.
+- Configurable text-channel slow mode with server-enforced cooldowns for messages, thread replies, and file uploads.
+- Role creation, editing, deletion, member role assignment, kick/ban controls with role ordering, and an unban list.
+- Server audit history for channel, category, role, and member moderation changes, restricted to server managers.
+- Owner-only server ownership transfer to an existing member, with realtime owner state and audit history.
+- User blocking with friend/request cleanup and direct-message access enforcement.
+- Persistent channel threads with replies, attachments, reactions, real-time updates, and manager archiving.
+- Per-user channel and DM read cursors, unread counts, and live unread badges.
+- Per-channel notification mute controls with timed or indefinite duration, muted unread counts, and suppressed mention alerts.
+- Complete recent pinned-message lists per text channel, with direct navigation to each pinned message.
+- Paginated message history in channels and DMs, including context navigation from search and scroll-position preservation.
+- Direct and group DM read receipts, with saved cursors and live updates for sent messages.
+- User mentions in visible channels, threads, and DMs with live mention alerts.
+- Voice and video calls inside direct and group DMs, with explicit call acceptance and screen sharing.
+- Seven-day invite links with permission enforcement, active-link management, copy, and revocation.
+- Scheduled server events with descriptions, start/end times, member RSVPs, and live updates.
+- Realtime text channels, channel settings, replies, edit/delete, reactions, pinned messages, typing indicator, and message search across accessible channels and DMs with direct navigation to the matching message.
+- Safe chat formatting for bold, italic, underline, strikethrough, inline/code blocks, spoiler reveal, and HTTPS links.
+- Friends, persisted one-to-one direct messages, and group DMs with membership and naming controls.
+- Categorized emoji input, emoji reactions in channels, DMs and threads, and private attachments (images, PDF, text, MP3/OGG, and MP4) up to 8 MB. Images, audio, and video preview inline, with membership checks on file reads.
+- WebRTC voice, camera, and screen-sharing controls for connected members.
+- Responsive desktop/mobile layout following the supplied KAVARE palette.
+- Installable progressive web app shell for supported desktop and mobile browsers, with static asset caching and a branded offline screen.
 
-```text
-data/messages.json
-```
-
-نیازی به MySQL، phpMyAdmin یا نصب دیتابیس روی سرور نیست.
-
-فایل `messages.json` در اولین اجرای برنامه به صورت خودکار ساخته می‌شود.
-
-## ساختار
-
-```text
-project/
-├── server.js
-├── package.json
-├── README.md
-├── data/
-│   └── messages.json
-└── views/
-    ├── index.ejs
-    └── room.ejs
-```
-
-## WebRTC
-
-ویس، وبکم و Screen Share همچنان با WebRTC کار می‌کنند.
-ذخیره پیام‌ها فقط از MySQL به JSON منتقل شده است.
-
-اگر TURN قبلی پروژه هنوز فعال باشد، تنظیمات TURN داخل `room.ejs` همان تنظیمات بازیابی‌شده را استفاده می‌کند.
-"# Kabare" 
+Data is currently stored in JSON files under `data/`. The project is a functional early clone foundation; production scale needs a database, TURN infrastructure, stronger moderation and abuse controls, notifications, and more complete Discord feature parity.

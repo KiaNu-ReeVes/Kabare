@@ -3,14 +3,17 @@ const http = require('http');
 const { Server } = require('socket.io');
 const fs = require('fs/promises');
 const path = require('path');
+const platformStore = require('./lib/platform-store');
+const { installPlatform, seedDefaultServer } = require('./lib/platform');
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-app.set('view engine', 'ejs');
-app.set('views', path.join(__dirname, 'views'));
+app.use(express.json({ limit: '12mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+app.use('/dist', express.static(path.join(__dirname, 'public')));
+app.use('/dist', express.static(path.join(__dirname, 'public', 'dist')));
 
 const DATA_DIR = path.join(__dirname, 'data');
 const MESSAGES_FILE = path.join(DATA_DIR, 'messages.json');
@@ -38,6 +41,9 @@ async function initStorage() {
             throw error;
         }
     }
+
+    await platformStore.load();
+    await seedDefaultServer();
 }
 
 function saveMessages() {
@@ -47,7 +53,7 @@ function saveMessages() {
         await fs.writeFile(tempFile, JSON.stringify(messageStore, null, 2), 'utf8');
         await fs.rename(tempFile, MESSAGES_FILE);
     }).catch(error => {
-        console.error('خطا در ذخیره messages.json:', error);
+        console.error('Error saving messages.json:', error);
     });
 
     return saveQueue;
@@ -58,24 +64,26 @@ function getRoomMessages(room) {
 }
 
 app.get('/', (req, res) => {
-    res.render('index');
+    res.sendFile(path.join(__dirname, 'public', 'dist', 'index.html'));
 });
 
 app.get('/room/:id', (req, res) => {
     const username = String(
-        req.query.user || 'کاربر_' + Math.floor(Math.random() * 1000)
+        req.query.user || 'user_' + Math.floor(Math.random() * 1000)
     ).trim().slice(0, 50);
 
     const roomId = String(req.params.id).trim().slice(0, 100);
 
     if (!roomId) return res.redirect('/');
 
-    res.render('room', { roomId, username });
+    res.sendFile(path.join(__dirname, 'public', 'dist', 'index.html'));
 });
+
+installPlatform(app, io);
 
 io.on('connection', (socket) => {
     socket.on('joinRoom', async ({ username, room }) => {
-        username = String(username || 'کاربر').trim().slice(0, 50);
+        username = String(username || 'User').trim().slice(0, 50);
         room = String(room || 'room1').trim().slice(0, 100);
 
         socket.join(room);
@@ -107,8 +115,8 @@ io.on('connection', (socket) => {
         });
 
         io.to(room).emit('chatMessage', {
-            user: 'سیستم',
-            text: `${username} وارد اتاق شد.`,
+            user: 'System',
+            text: `${username} joined the room.`,
             type: 'system'
         });
     });
@@ -209,19 +217,28 @@ io.on('connection', (socket) => {
 
     // WebRTC signaling
     socket.on('offer', payload => {
-        if (payload?.target) {
+        const target = payload?.target && io.sockets.sockets.get(payload.target);
+        const sameLegacyRoom = socket.room && target?.room === socket.room;
+        const samePlatformVoice = socket.data?.voiceChannel && target?.data?.voiceChannel === socket.data.voiceChannel;
+        if (target && (sameLegacyRoom || samePlatformVoice)) {
             io.to(payload.target).emit('offer', payload);
         }
     });
 
     socket.on('answer', payload => {
-        if (payload?.target) {
+        const target = payload?.target && io.sockets.sockets.get(payload.target);
+        const sameLegacyRoom = socket.room && target?.room === socket.room;
+        const samePlatformVoice = socket.data?.voiceChannel && target?.data?.voiceChannel === socket.data.voiceChannel;
+        if (target && (sameLegacyRoom || samePlatformVoice)) {
             io.to(payload.target).emit('answer', payload);
         }
     });
 
     socket.on('ice-candidate', incoming => {
-        if (incoming?.target) {
+        const target = incoming?.target && io.sockets.sockets.get(incoming.target);
+        const sameLegacyRoom = socket.room && target?.room === socket.room;
+        const samePlatformVoice = socket.data?.voiceChannel && target?.data?.voiceChannel === socket.data.voiceChannel;
+        if (target && (sameLegacyRoom || samePlatformVoice)) {
             io.to(incoming.target).emit(
                 'ice-candidate',
                 incoming.candidate,
@@ -261,8 +278,8 @@ io.on('connection', (socket) => {
 
         if (socket.username) {
             io.to(room).emit('chatMessage', {
-                user: 'سیستم',
-                text: `${socket.username} از اتاق خارج شد.`,
+                user: 'System',
+                text: `${socket.username} left the room.`,
                 type: 'system'
             });
         }
@@ -279,6 +296,6 @@ initStorage()
         });
     })
     .catch(error => {
-        console.error('خطا در راه‌اندازی storage:', error);
+        console.error('Error initializing storage:', error);
         process.exit(1);
     });

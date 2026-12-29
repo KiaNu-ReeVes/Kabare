@@ -1,402 +1,7 @@
-<!DOCTYPE html>
-<html lang="fa" dir="rtl">
-<head>
-    <meta charset="UTF-8">
-    <title>اتاق <%= roomId %></title>
-    <style>
-        :root {
-            color-scheme: dark;
-            color: #f3f5fc;
-            background: #050609;
-            font-family: 'Rubik', sans-serif;
-            font-weight: 400;
-            line-height: 1.5;
-        }
 
-        * {
-            box-sizing: border-box;
-        }
-
-        html, body {
-            margin: 0;
-            height: 100%;
-        }
-
-        body {
-            height: 100vh;
-            overflow: hidden;
-            display: flex;
-            background: radial-gradient(circle at top right, rgba(0,96,255,0.18), transparent 26%),
-                        linear-gradient(180deg, #0b0e14 0%, #050609 100%);
-            color: #f3f5fc;
-        }
-
-        .sidebar,
-        .chat-area {
-            min-height: 0;
-            min-width: 0;
-        }
-
-        .sidebar {
-            width: 280px;
-            display: flex;
-            flex-direction: column;
-            background: rgba(255,255,255,0.04);
-            border: 1px solid rgba(255,255,255,0.08);
-            border-radius: 24px;
-            box-shadow: 0 24px 50px rgba(0,0,0,0.25);
-            backdrop-filter: blur(14px);
-            margin: 24px;
-            overflow: hidden;
-        }
-
-        .room-header {
-            padding: 24px 20px;
-            border-bottom: 1px solid rgba(255,255,255,0.08);
-        }
-
-        .room-header h3 {
-            margin: 0;
-            font-size: 1.15rem;
-            color: #ffffff;
-            letter-spacing: 0.02em;
-        }
-
-        .user-list {
-            flex: 1;
-            min-height: 0;
-            list-style: none;
-            padding: 16px;
-            margin: 0;
-            overflow-y: auto;
-            display: grid;
-            gap: 10px;
-        }
-
-        .user-list li {
-            max-height: 60px;
-            padding: 12px 14px;
-            border-radius: 16px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            width: 100%;
-            background: rgba(255,255,255,0.03);
-            border: 1px solid rgba(255,255,255,0.06);
-            transition: background 0.2s ease, transform 0.2s ease;
-        }
-
-        .user-list li:hover {
-            background: rgba(0,96,255,0.14);
-            transform: translateY(-1px);
-        }
-
-        .user-name {
-            flex: 1;
-            min-width: 0;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            display: inline-block;
-        }
-
-        .avatar {
-            width: 36px;
-            height: 36px;
-            background: linear-gradient(135deg, #0060ff 0%, #00d3ff 100%);
-            border-radius: 50%;
-            box-shadow: inset 0 0 0 2px rgba(255,255,255,0.12);
-        }
-
-        .user-status {
-            margin-left: 6px;
-            font-size: 0.95em;
-            color: #f3f5fc;
-        }
-
-        .user-status.muted { color: #f8687c; }
-        .user-status.deafened { color: #f5b041; }
-
-        .control-panel {
-            background: rgba(255,255,255,0.05);
-            padding: 18px;
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-            border-top: 1px solid rgba(255,255,255,0.08);
-        }
-
-        .my-info {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            font-weight: 700;
-            color: #f3f5fc;
-            margin: 0;
-        }
-
-        .buttons {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 10px;
-        }
-
-        .btn {
-            width: 100%;
-            padding: 14px 12px;
-            cursor: pointer;
-            border: none;
-            border-radius: 16px;
-            font-size: 0.95rem;
-            font-family: inherit;
-            color: #f3f5fc;
-            transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
-        }
-
-        .btn:hover {
-            transform: translateY(-1px);
-        }
-
-        .btn-mute,
-        .btn-deafen,
-        .btn-webcam,
-        .btn-share {
-            background: rgba(255,255,255,0.08);
-            color: #f3f5fc;
-            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
-        }
-
-        .btn-mute.active,
-        .btn-deafen.active {
-            background: #ed4245;
-            box-shadow: 0 16px 32px rgba(237,66,69,0.18);
-        }
-
-        .btn-webcam.active,
-        .btn-share.active {
-            background: #43b581;
-            box-shadow: 0 16px 32px rgba(67,181,129,0.2);
-        }
-
-        .chat-area {
-            flex: 1;
-            min-height: 0;
-            display: flex;
-            flex-direction: column;
-            margin: 24px;
-            background: rgba(255,255,255,0.04);
-            border: 1px solid rgba(255,255,255,0.08);
-            border-radius: 28px;
-            box-shadow: 0 28px 60px rgba(0,0,0,0.28);
-            overflow: hidden;
-            min-width: 0;
-        }
-
-        #video-container {
-            position: relative;
-            background: rgba(255,255,255,0.03);
-            padding: 18px;
-            border-bottom: 1px solid rgba(255,255,255,0.08);
-        }
-
-        .video-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-            gap: 14px;
-            width: 100%;
-            justify-items: center;
-        }
-
-        .video-item {
-            width: 100%;
-            max-width: 360px;
-            aspect-ratio: 16 / 9;
-            background: #0b111a;
-            border-radius: 18px;
-            overflow: hidden;
-            position: relative;
-            border: 1px solid rgba(255,255,255,0.08);
-        }
-
-        .video-item.local-video {
-            border-color: #0060ff;
-        }
-
-        .video-item video {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            background: #000;
-        }
-
-        .video-item.screen-share video {
-            object-fit: contain;
-        }
-
-        .video-username {
-            position: absolute;
-            bottom: 10px;
-            right: 10px;
-            background: rgba(5, 8, 24, 0.85);
-            color: #f3f5fc;
-            padding: 6px 12px;
-            border-radius: 14px;
-            font-size: 0.85rem;
-        }
-
-        #fullscreenBtn {
-            position: absolute;
-            top: 18px;
-            right: 18px;
-            background: rgba(0,96,255,0.24);
-            border: none;
-            color: #f3f5fc;
-            font-size: 16px;
-            cursor: pointer;
-            padding: 10px 14px;
-            border-radius: 16px;
-            z-index: 2100;
-            user-select: none;
-            transition: background 0.2s ease, transform 0.2s ease;
-        }
-
-        #fullscreenBtn:hover {
-            background: rgba(0,96,255,0.34);
-            transform: translateY(-1px);
-        }
-
-        .chat-messages {
-            flex: 1;
-            min-height: 0;
-            padding: 22px;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-        }
-
-        .message {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            padding: 14px 16px;
-            background: rgba(255,255,255,0.03);
-            border-radius: 18px;
-            border: 1px solid rgba(255,255,255,0.06);
-        }
-
-        .msg-header {
-            font-weight: 700;
-            margin-bottom: 0;
-            color: #f3f5fc;
-        }
-
-        .msg-system {
-            color: #b9bfd4;
-            font-style: italic;
-            font-size: 0.95rem;
-            text-align: center;
-        }
-
-        .chat-input-wrapper {
-            padding: 20px;
-            border-top: 1px solid rgba(255,255,255,0.08);
-        }
-
-        .chat-input {
-            width: 100%;
-            padding: 16px 18px;
-            border-radius: 18px;
-            border: 1px solid rgba(255,255,255,0.12);
-            background: rgba(255,255,255,0.04);
-            color: #f3f5fc;
-            font-size: 1rem;
-            outline: none;
-            transition: border-color 0.2s ease, background 0.2s ease;
-        }
-
-        .chat-input:focus {
-            border-color: rgba(0,96,255,0.55);
-            background: rgba(255,255,255,0.08);
-        }
-
-        #audio-container { display: none; }
-
-        #video-container:fullscreen {
-            width: 100vw;
-            height: 100vh;
-            padding: 0;
-            display: flex;
-            flex-direction: column;
-        }
-
-        #video-container:fullscreen #videoGrid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            grid-auto-rows: min-content;
-            gap: 10px;
-            height: 100%;
-            overflow-y: auto;
-        }
-
-        #video-container:fullscreen .video-item {
-            width: 100%;
-            max-width: none;
-            aspect-ratio: 16 / 9;
-            max-width: 100%;
-        }
-
-        #video-container:fullscreen #fullscreenBtn {
-            position: absolute;
-            top: 10px;
-            right: 10px;
-            z-index: 2000;
-        }
-    </style>
-</head>
-<body>
-
-    <div class="sidebar">
-        <div class="room-header">
-            <h3>اتاق صوتی: <%= roomId %></h3>
-        </div>
-        <ul id="users" class="user-list"></ul>
-        
-        <div class="control-panel">
-            <div class="my-info">
-                <div class="avatar"></div>
-                <span><%= username %></span>
-            </div>
-            <div class="buttons">
-                <button class="btn btn-webcam" id="webcamBtn" onclick="toggleWebcam()">دوربین (خاموش)</button>
-                <button class="btn btn-share" id="shareScreenBtn" onclick="toggleScreenShare()">اشتراک صفحه</button>
-                <button class="btn btn-mute" id="muteBtn" onclick="toggleMute()">میکروفون (باز)</button>
-                <button class="btn btn-deafen" id="deafenBtn" onclick="toggleDeafen()">صدا (روشن)</button>
-            </div>
-        </div>
-    </div>
-
-    <div class="chat-area">
-            <div id="video-container">
-                <div class="video-grid" id="videoGrid"></div>
-        <button id="fullscreenBtn" title="تمام صفحه کن">⛶</button>
-            </div>
-        <div class="chat-messages" id="chat-messages">
-            <!-- پیام ها اینجا قرار میگیرند -->
-        </div>
-        <div class="chat-input-wrapper">
-            <input type="text" id="chatInput" class="chat-input" placeholder="پیام خود را بنویسید و Enter بزنید..." onkeypress="handleKeyPress(event)">
-        </div>
-    </div>
-
-    <div id="audio-container"></div>
-
-    <script src="/socket.io/socket.io.js"></script>
-    <script>
         const socket = io();
-const roomId = "<%= roomId %>";
-const username = "<%= username %>";
+const roomId = document.body.dataset.roomId || "room1";
+const username = document.body.dataset.username || "User";
 
 let localStream;
 let localVideoStream = null;
@@ -428,13 +33,17 @@ navigator.mediaDevices.getUserMedia({ video: false, audio: true }).then(stream =
     localStream = stream;
     socket.emit('joinRoom', { username, room: roomId });
 }).catch(err => {
-    alert('لطفا اجازه دسترسی به میکروفون را بدهید!');
+    alert('Please allow microphone access.');
     console.error(err);
 });
 
 socket.on('roomUsers', (users) => {
     currentUsers = users;
     renderUserList(users);
+    const count = new Intl.NumberFormat('fa-IR').format(users.length);
+    document.getElementById('memberCount').textContent = count;
+    document.getElementById('membersOnlineCount').textContent = count;
+    document.getElementById('onlineCount').textContent = `${count} online`;
 });
 
 socket.on('roomMediaState', (state) => {
@@ -458,6 +67,15 @@ function handleKeyPress(e) {
     }
 }
 
+document.getElementById('chatForm').addEventListener('submit', event => {
+    event.preventDefault();
+    const input = document.getElementById('chatInput');
+    if (!input.value.trim()) return;
+    socket.emit('chatMessage', input.value);
+    input.value = '';
+    input.focus();
+});
+
 socket.on('chatMessage', (data) => {
     const chatBox = document.getElementById('chat-messages');
     const atBottom = chatBox.scrollHeight - chatBox.scrollTop <= chatBox.clientHeight + 80;
@@ -468,7 +86,12 @@ socket.on('chatMessage', (data) => {
         div.innerText = data.text;
     } else {
         div.className = 'message';
-        div.innerHTML = `<span class="msg-header">${data.user}</span><span>${data.text}</span>`;
+        const author = document.createElement('span');
+        author.className = 'msg-header';
+        author.textContent = data.username || data.user || 'User';
+        const text = document.createElement('span');
+        text.textContent = data.text;
+        div.append(author, text);
     }
 
     chatBox.appendChild(div);
@@ -486,7 +109,8 @@ function setMuteState(state, notify = false) {
     isMuted = state;
     localStream.getAudioTracks()[0].enabled = !isMuted;
     const btn = document.getElementById('muteBtn');
-    btn.innerText = isMuted ? "میکروفون (بسته)" : "میکروفون (باز)";
+    btn.innerText = isMuted ? "Mic (muted)" : "Mic (on)";
+    btn.setAttribute('aria-label', isMuted ? 'Mic muted' : 'Mic on');
     btn.classList.toggle('active', isMuted);
     if (notify) {
         sendStatusUpdate();
@@ -499,7 +123,8 @@ function setDeafenState(state) {
     audios.forEach(audio => audio.muted = isDeafened);
 
     const btn = document.getElementById('deafenBtn');
-    btn.innerText = isDeafened ? "صدا (بسته)" : "صدا (روشن)";
+    btn.innerText = isDeafened ? "Audio (off)" : "Audio (on)";
+    btn.setAttribute('aria-label', isDeafened ? 'Audio off' : 'Audio on');
     btn.classList.toggle('active', isDeafened);
 
     if (isDeafened) {
@@ -528,14 +153,29 @@ function sendStatusUpdate() {
 
 function renderUserList(users) {
     const usersList = document.getElementById('users');
-    usersList.innerHTML = users.map(u => {
+    usersList.replaceChildren();
+    users.forEach(u => {
         const status = userStatuses[u.id] || {};
-        const badge = status.deafened ? '<span class="user-status deafened" title="Deafened">🛇</span>' : status.muted ? '<span class="user-status muted" title="Muted">🔇</span>' : '';
-        return `<li data-id="${u.id}"><div class="avatar"></div><span class="user-name">${u.username}${u.id === socket.id ? ' (شما)' : ''}</span>${badge}</li>`;
-    }).join('');
+        const row = document.createElement('li');
+        row.dataset.id = u.id;
+        const avatar = document.createElement('div');
+        avatar.className = 'avatar';
+        const name = document.createElement('span');
+        name.className = 'user-name';
+        name.textContent = `${u.username}${u.id === socket.id ? ' (you)' : ''}`;
+        row.append(avatar, name);
+        if (status.deafened || status.muted) {
+            const badge = document.createElement('span');
+            badge.className = `user-status ${status.deafened ? 'deafened' : 'muted'}`;
+            badge.title = status.deafened ? 'Audio off' : 'Mic muted';
+            badge.textContent = status.deafened ? '⊘' : '◖';
+            row.appendChild(badge);
+        }
+        usersList.appendChild(row);
+    });
 }
 
-// تابع تبدیل وبکم
+// Toggle the webcam.
 async function toggleWebcam() {
     if (!isWebcamEnabled) {
         try {
@@ -549,15 +189,16 @@ async function toggleWebcam() {
 });
             isWebcamEnabled = true;
 
-            // نمایش ویدئو محلی
+            // Show the local video.
             displayLocalVideo();
 
-            // ارسال ویدئو به کاربران دیگر
+            // Send video to other users.
             addVideoTracks();
             await negotiateAllPeers();
 
             const btn = document.getElementById('webcamBtn');
-            btn.innerText = "دوربین (روشن)";
+            btn.innerText = "Camera (on)";
+            btn.setAttribute('aria-label', 'Camera on');
             btn.classList.add('active');
 
             localVideoStream.getVideoTracks()[0].onended = () => {
@@ -569,7 +210,7 @@ async function toggleWebcam() {
             socket.emit('webcam-enabled', { userId: socket.id, username: username });
 
         } catch (error) {
-            alert('مشکل در دسترسی به دوربین!');
+            alert('Could not access the camera.');
             console.error(error);
         }
     } else {
@@ -589,7 +230,8 @@ async function stopWebcam() {
     removeVideoTracks();
 
     const btn = document.getElementById('webcamBtn');
-    btn.innerText = "دوربین (خاموش)";
+    btn.innerText = "Camera (off)";
+    btn.setAttribute('aria-label', 'Camera off');
     btn.classList.remove('active');
 
     const localVideo = document.getElementById('local-video');
@@ -604,7 +246,7 @@ async function stopWebcam() {
 }
 
 function displayLocalVideo() {
-    // حذف ویدئو قدیم اگر وجود داشته باشد
+    // Remove the previous video if one exists.
     const oldVideo = document.getElementById('local-video');
     if (oldVideo) oldVideo.remove();
 
@@ -620,7 +262,7 @@ function displayLocalVideo() {
 
     const username_label = document.createElement('div');
     username_label.className = 'video-username';
-    username_label.innerText = username + ' (شما)';
+    username_label.innerText = username + ' (you)';
 
     videoItem.appendChild(video);
     videoItem.appendChild(username_label);
@@ -658,7 +300,7 @@ async function negotiatePeer(peerId) {
         await peer.setLocalDescription(offer);
         socket.emit('offer', { target: peerId, caller: socket.id, sdp: peer.localDescription });
     } catch (error) {
-        console.error('خطا در renegotiate کردن با peer:', error);
+        console.error('Could not renegotiate with peer:', error);
     }
 }
 
@@ -677,7 +319,8 @@ async function toggleScreenShare() {
             isScreenSharing = true;
 
             const btn = document.getElementById('shareScreenBtn');
-            btn.innerText = "قطع اشتراک صفحه";
+            btn.innerText = "Stop screen sharing";
+            btn.setAttribute('aria-label', 'Stop screen sharing');
             btn.classList.add('active');
 
             const track = screenStream.getVideoTracks()[0];
@@ -686,14 +329,14 @@ async function toggleScreenShare() {
                 stopScreenShare();
             };
 
-            // نمایش محلی در grid
+            // Show the local stream in the grid.
             displayLocalScreen(screenStream);
 
             replaceVideoTracks(screenStream);
             await negotiateAllPeers();
 
         } catch (err) {
-            alert("اجازه اشتراک صفحه داده نشد");
+            alert("Screen sharing permission was denied");
             console.error(err);
         }
     } else {
@@ -719,7 +362,7 @@ function displayLocalScreen(stream) {
 
     const label = document.createElement("div");
     label.className = "video-username";
-    label.innerText = username + " (اشتراک صفحه)";
+    label.innerText = username + " (screen share)";
 
     videoItem.appendChild(video);
     videoItem.appendChild(label);
@@ -746,7 +389,8 @@ async function stopScreenShare() {
     isScreenSharing = false;
 
     const btn = document.getElementById('shareScreenBtn');
-    btn.innerText = "اشتراک صفحه";
+    btn.innerText = "Screen share";
+    btn.setAttribute('aria-label', 'Screen share');
     btn.classList.remove('active');
 }
 
@@ -783,7 +427,12 @@ function createChatMessageElement(data) {
     if (data.type === 'system') {
         div.innerText = data.text;
     } else {
-        div.innerHTML = `<span class="msg-header">${data.username}</span><span>${data.text}</span>`;
+        const author = document.createElement('span');
+        author.className = 'msg-header';
+        author.textContent = data.username || data.user || 'User';
+        const text = document.createElement('span');
+        text.textContent = data.text;
+        div.append(author, text);
     }
     return div;
 }
@@ -886,7 +535,7 @@ function createPeerConnection(userId) {
         localStream.getAudioTracks().forEach(track => peer.addTrack(track, localStream));
     }
 
-    // اضافه کردن ویدئو اگر فعال باشد
+    // Add video when enabled.
     if (isWebcamEnabled && localVideoStream) {
         localVideoStream.getVideoTracks().forEach(track => peer.addTrack(track, localVideoStream));
     }
@@ -941,7 +590,7 @@ function displayRemoteVideo(stream, userId, isScreenShare) {
         const username_label = document.createElement('div');
         username_label.className = 'video-username';
         username_label.id = `video-${userId}-${streamId}-name`;
-        username_label.innerText = 'کاربر ناشناخته';
+        username_label.innerText = 'Unknown user';
 
         videoItem.appendChild(video);
         videoItem.appendChild(username_label);
@@ -959,18 +608,18 @@ function displayRemoteVideo(stream, userId, isScreenShare) {
 
 function updateRemoteUsername(userId, itemId, isScreenShare) {
     const usersList = document.getElementById('users').children;
-    let usernameLabel = 'کاربر ناشناخته';
+    let usernameLabel = 'Unknown user';
 
     for (let li of usersList) {
         if (li.dataset.id === userId) {
-            usernameLabel = li.textContent.replace('(شما)', '').trim();
+            usernameLabel = li.textContent.replace('(you)', '').trim();
             break;
         }
     }
 
     const nameLabel = document.getElementById(itemId ? `${itemId}-name` : `video-${userId}-name`);
     if (nameLabel) {
-        nameLabel.innerText = `${usernameLabel}${isScreenShare ? ' (اشتراک صفحه)' : ''}`;
+        nameLabel.innerText = `${usernameLabel}${isScreenShare ? ' (screen share)' : ''}`;
     }
 }
 
@@ -994,13 +643,13 @@ function removeRemoteVideoItems(userId, type) {
 }
 
 fullscreenBtn.addEventListener('click', () => {
-    // اگر در حالت تمام‌صفحه نیست، درخواست تمام‌صفحه برای کانتینر بده
+    // Request fullscreen for the container when not already fullscreen.
     if (!document.fullscreenElement) {
         if (videoContainer.requestFullscreen) {
             videoContainer.requestFullscreen();
         }
     } else {
-        // اگر در حالت تمام‌صفحه هست، خارج شو
+        // Exit fullscreen when currently active.
         if (document.exitFullscreen) {
             document.exitFullscreen();
         }
@@ -1014,7 +663,4 @@ document.addEventListener('fullscreenchange', () => {
         fullscreenBtn.innerText = "⛶";
     }
 });
-    </script>
-
-</body>
-</html>
+    

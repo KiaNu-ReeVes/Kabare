@@ -5,7 +5,7 @@
   const shell = $('.app-shell');
   const modal = $('#modal');
   const modalContent = $('#modalContent');
-  const state = { me: null, settings: {}, servers: [], friends: [], requests: [], blockedUsers: [], dms: [], server: null, channel: null, dm: null, mode: 'friends', socket: null, messages: [], pinnedMessages: [], history: null, openThreadId: null, thread: null, threadMessages: [], incomingDmCall: null, callDmId: null, friendTab: 'all', collapsedCategories: new Set(), voiceChannel: null, localStream: null, peers: new Map(), muted: false, deafened: false, cameraTrack: null, screenTrack: null };
+  const state = { me: null, settings: {}, servers: [], friends: [], requests: [], blockedUsers: [], dms: [], server: null, channel: null, dm: null, mode: 'friends', socket: null, messages: [], pinnedMessages: [], history: null, openThreadId: null, thread: null, threadMessages: [], incomingDmCall: null, callDmId: null, friendTab: 'all', collapsedCategories: new Set(), voiceChannel: null, voiceMembersByChannel: new Map(), localStream: null, peers: new Map(), muted: false, deafened: false, cameraTrack: null, screenTrack: null };
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   function renderMessageText(text, mentions = []) {
     let rendered = escapeHtml(text);
@@ -84,6 +84,7 @@
     $('#friendsView').hidden = !isFriends; $('#channelView').hidden = isFriends; $('#membersPanel').hidden = isFriends || state.mode === 'dm';
     $('.main-view').classList.toggle('friends-mode', isFriends || state.mode === 'dm');
     if (state.mode === 'channel' && state.channel?.type === 'text') renderMessages();
+    if (state.mode === 'channel' && state.channel?.type === 'voice') renderVoiceMembers();
     if (state.mode === 'dm') renderMessages();
   }
   function renderRail() {
@@ -92,8 +93,13 @@
   }
   function renderSidebar() {
     const server = currentServer();
-    $('#activeServerName').textContent = state.mode === 'friends' ? 'Friends' : (server?.name || 'Your spaces');
-    $('#activeServerIcon').innerHTML = state.mode === 'friends' ? '♧' : server?.iconUrl ? `<img src="${escapeHtml(server.iconUrl)}" alt="">` : escapeHtml(server?.icon || 'K');
+    const inServer = state.mode === 'channel';
+    $('#activeServerName').textContent = inServer ? (server?.name || 'Your spaces') : state.mode === 'dm' ? 'Direct messages' : 'Friends';
+    $('#activeServerIcon').innerHTML = inServer ? server?.iconUrl ? `<img src="${escapeHtml(server.iconUrl)}" alt="">` : escapeHtml(server?.icon || 'K') : state.mode === 'dm' ? '✉' : '♧';
+    $('#friendsNav').hidden = inServer;
+    $('#dmNavCaption').hidden = inServer; $('#dmList').hidden = inServer;
+    $('#textChannelsCaption').hidden = !inServer; $('#textChannels').hidden = !inServer;
+    $('#voiceChannelsCaption').hidden = !inServer; $('#voiceChannels').hidden = !inServer;
     $('#friendsNav').classList.toggle('active', state.mode === 'friends');
     $('#friendCount').textContent = state.friends.length ? String(state.friends.length) : '';
     renderChannelGroups(server, 'text', $('#textChannels')); renderChannelGroups(server, 'voice', $('#voiceChannels'));
@@ -105,9 +111,27 @@
     $$('#dmList [data-dm]').forEach(button => button.onclick = () => selectDm(button.dataset.dm));
     $$('.manager-only').forEach(button => button.hidden = !server || !canManage());
     ['addTextChannel', 'addVoiceChannel', 'addTextCategory', 'addVoiceCategory'].forEach(id => { const button = $(`#${id}`); if (button) button.hidden = !canManagePermission('manageChannels'); });
-    $('#voiceCard').hidden = !(state.voiceChannel || state.callDmId);
+    const voiceActive = Boolean(state.voiceChannel || state.callDmId);
+    $('#voiceCard').hidden = !voiceActive;
     if (state.voiceChannel || state.callDmId) $('#voiceChannelName').textContent = state.voiceChannel?.name || `Call with ${dmLabel(state.dms.find(item => item.id === state.callDmId) || state.dm)}`;
     $('#voiceCardLabel').textContent = state.callDmId ? 'PRIVATE CALL ACTIVE' : 'VOICE CONNECTED';
+    $('#voiceMute').classList.toggle('active', state.muted); $('#voiceMute').textContent = state.muted ? '🎙̸' : '🎙'; $('#voiceMute').title = state.muted ? 'Turn microphone on' : 'Mute microphone';
+    $('#voiceDeafen').classList.toggle('active', state.deafened); $('#voiceDeafen').textContent = state.deafened ? '◖̸' : '◖'; $('#voiceDeafen').title = state.deafened ? 'Turn audio on' : 'Deafen';
+    $('#voiceMute').setAttribute('aria-label', $('#voiceMute').title); $('#voiceDeafen').setAttribute('aria-label', $('#voiceDeafen').title);
+    $('#voiceCamera').classList.toggle('active', Boolean(state.cameraTrack)); $('#voiceShare').classList.toggle('active', Boolean(state.screenTrack));
+    const roomMembers = state.voiceChannel
+      ? (state.voiceMembersByChannel.get(state.voiceChannel.id) || [])
+      : [...state.peers.entries()].map(([socketId, peer]) => ({ socketId, user: peer.user }));
+    const otherMembers = roomMembers.filter(member => member?.user?.id && member.user.id !== state.me?.id);
+    const membersEl = $('#voiceCardMembers');
+    membersEl.hidden = otherMembers.length === 0;
+    membersEl.innerHTML = otherMembers.map(member => {
+      const name = displayName(member.user);
+      const status = member.deafened ? ' · deafened' : member.muted ? ' · muted' : '';
+      const badge = member.deafened ? '<i aria-hidden="true">◖̸</i>' : member.muted ? '<i aria-hidden="true">🎙̸</i>' : '';
+      return `<button type="button" class="voice-card-member" data-voice-profile="${escapeHtml(member.user.id)}" title="${escapeHtml(name + status)}" aria-label="${escapeHtml(name + status)}">${avatar(member.user)}${badge}</button>`;
+    }).join('');
+    $$('[data-voice-profile]', membersEl).forEach(button => button.onclick = () => showUserProfile(button.dataset.voiceProfile));
   }
   function renderChannelGroups(server, type, container) {
     if (!server) { container.innerHTML = ''; return; }
@@ -119,14 +143,23 @@
     container.innerHTML = groups.map(group => {
       const id = group.category.id; const collapsed = state.collapsedCategories.has(id);
       const heading = group.ungrouped ? '' : `<div class="category-heading"><button class="category-toggle" type="button" data-category-toggle="${escapeHtml(id)}"><span class="category-caret ${collapsed ? 'collapsed' : ''}">⌄</span>${escapeHtml(group.category.name)}</button>${canManagePermission('manageChannels') ? `<button class="category-settings" type="button" data-category-settings="${escapeHtml(id)}" title="Edit category">⋯</button>` : ''}</div>`;
-      const items = group.channels.map(channel => type === 'text' ? `<button class="channel-link ${state.channel?.id === channel.id && state.mode === 'channel' ? 'active' : ''} ${channel.unreadCount ? 'unread' : ''} ${channel.muted ? 'muted' : ''}" data-channel="${escapeHtml(channel.id)}" title="${channel.muted ? 'Channel notifications are muted' : ''}"><span class="channel-symbol">${channel.muted ? '♩' : '#'}</span><span class="link-label">${escapeHtml(channel.name)}</span>${channel.unreadCount ? `<span class="unread-count">${channel.unreadCount > 99 ? '99+' : channel.unreadCount}</span>` : ''}</button>` : `<button class="channel-link voice ${state.voiceChannel?.id === channel.id ? 'active' : ''}" data-voice="${escapeHtml(channel.id)}"><span class="channel-symbol">◉</span>${escapeHtml(channel.name)}${state.voiceChannel?.id === channel.id ? '<span class="online-dot"></span>' : ''}</button>`).join('');
+      const items = group.channels.map(channel => {
+        if (type === 'text') return `<button class="channel-link ${state.channel?.id === channel.id && state.mode === 'channel' ? 'active' : ''} ${channel.unreadCount ? 'unread' : ''} ${channel.muted ? 'muted' : ''}" data-channel="${escapeHtml(channel.id)}" title="${channel.muted ? 'Channel notifications are muted' : ''}"><span class="channel-symbol">${channel.muted ? '♩' : '#'}</span><span class="link-label">${escapeHtml(channel.name)}</span>${channel.unreadCount ? `<span class="unread-count">${channel.unreadCount > 99 ? '99+' : channel.unreadCount}</span>` : ''}</button>`;
+        const members = state.voiceMembersByChannel.get(channel.id) || [];
+        return `<div class="voice-channel-item"><button class="channel-link voice ${state.voiceChannel?.id === channel.id ? 'active' : ''}" data-voice="${escapeHtml(channel.id)}"><span class="channel-symbol">◉</span><span class="link-label">${escapeHtml(channel.name)}</span>${members.length ? `<span class="voice-member-count">${members.length}</span>` : ''}</button>${members.length ? `<div class="voice-channel-members">${members.map(member => `<button type="button" class="voice-channel-member" data-member="${escapeHtml(member.user.id)}" title="${escapeHtml(displayName(member.user))}${member.muted ? ' · muted' : ''}${member.deafened ? ' · deafened' : ''}">${avatar(member.user)}<span>${escapeHtml(displayName(member.user))}</span>${member.deafened ? '<span class="voice-status-icon">◖̸</span>' : member.muted ? '<span class="voice-status-icon">🎙̸</span>' : ''}</button>`).join('')}</div>` : ''}</div>`;
+      }).join('');
       return `<div class="channel-group">${heading}<div class="category-channel-list" ${collapsed ? 'hidden' : ''}>${items || (!group.ungrouped ? '<div class="side-empty">No channels yet.</div>' : '')}</div></div>`;
     }).join('');
+    $$('.voice-channel-member').forEach(button => button.onclick = event => { event.stopPropagation(); showUserProfile(button.dataset.member); });
   }
   function renderAccount() {
     $('#accountName').textContent = displayName(state.me); $('#accountAvatar').innerHTML = avatarFace(state.me);
     $('#accountAvatar').style.background = state.me.avatarColor || '#1f514b';
-    $('#accountStatus').textContent = ({ online: 'Online', idle: 'Idle', dnd: 'Do not disturb', invisible: 'Invisible', offline: 'Offline' })[state.me.availability || state.me.status] || 'Offline';
+    const inVoice = Boolean(state.voiceChannel || state.callDmId);
+    const availability = ({ online: 'Online', idle: 'Idle', dnd: 'Do not disturb', invisible: 'Invisible', offline: 'Offline' })[state.me.availability || state.me.status] || 'Offline';
+    $('#accountStatus').textContent = inVoice ? state.muted && state.deafened ? 'In voice · mic and audio off' : state.muted ? 'In voice · muted' : state.deafened ? 'In voice · deafened' : 'In voice' : availability;
+    $('#voiceMute').classList.toggle('active', state.muted); $('#voiceMute').textContent = state.muted ? '🎙̸' : '🎙'; $('#voiceMute').title = state.muted ? 'Turn microphone on' : 'Mute microphone'; $('#voiceMute').setAttribute('aria-label', $('#voiceMute').title);
+    $('#voiceDeafen').classList.toggle('active', state.deafened); $('#voiceDeafen').textContent = state.deafened ? '◖̸' : '◖'; $('#voiceDeafen').title = state.deafened ? 'Turn audio on' : 'Deafen'; $('#voiceDeafen').setAttribute('aria-label', $('#voiceDeafen').title);
   }
   function renderHeader() {
     const isFriends = state.mode === 'friends';
@@ -151,6 +184,11 @@
     $('#memberCount').textContent = members.length; $('#onlineCount').textContent = members.filter(m => m.status === 'online').length;
     $('#membersList').innerHTML = members.map(user => `<button class="member-row" type="button" data-member="${escapeHtml(user.id)}">${avatar(user)}<span class="member-name">${escapeHtml(displayName(user))}</span>${server.ownerId === user.id ? '<span class="member-role">Owner</span>' : ''}</button>`).join('');
     $$('#membersList [data-member]').forEach(button => button.onclick = () => showUserProfile(button.dataset.member));
+  }
+  function renderVoiceMembers() {
+    const members = state.voiceChannel ? state.voiceMembersByChannel.get(state.voiceChannel.id) || [] : [];
+    $('#messages').innerHTML = `<section class="voice-room-roster"><div class="voice-room-heading"><span class="online-dot"></span><div><strong>People in voice</strong><small>${members.length} ${members.length === 1 ? 'person' : 'people'} connected</small></div></div><div class="voice-room-grid">${members.map(member => `<button class="voice-room-person" type="button" data-member="${escapeHtml(member.user.id)}">${avatar(member.user, 'voice-room-avatar')}<span class="voice-room-name">${escapeHtml(displayName(member.user))}${member.user.id === state.me?.id ? ' (you)' : ''}</span><span class="voice-room-controls">${member.muted ? '<i title="Microphone muted">🎙̸</i>' : ''}${member.deafened ? '<i title="Deafened">◖̸</i>' : ''}</span></button>`).join('') || '<div class="voice-room-empty">You are connected. Others will appear here when they join.</div>'}</div><p class="voice-room-hint">Camera and screen sharing are available from the voice panel.</p></section>`;
+    $$('[data-member]', $('#messages')).forEach(button => button.onclick = () => showUserProfile(button.dataset.member));
   }
   function knownUser(userId) {
     return [state.me, ...state.friends, ...state.blockedUsers, ...state.requests.map(item => item.user), ...(state.server?.members || []), ...state.dms.flatMap(dm => [dm.user, ...(dm.users || [])])].find(user => user?.id === userId);
@@ -388,6 +426,7 @@
     if (state.voiceChannel || state.callDmId) await leaveVoice();
     try {
       state.localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: Boolean(video) });
+      state.localStream.getAudioTracks().forEach(track => { track.enabled = !state.muted; });
       clearTimeout(state.dmCallInviteTimer); state.voiceChannel = null; state.callDmId = dmId; state.cameraTrack = state.localStream.getVideoTracks()[0] || null; state.screenTrack = null; state.incomingDmCall = null;
       state.dm = dm; state.channel = null; state.mode = 'dm';
       $('#videoGrid').innerHTML = ''; if (video) addLocalVideo(state.localStream, 'You');
@@ -411,6 +450,7 @@
     await leaveVoice();
     try {
       state.localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      state.localStream.getAudioTracks().forEach(track => { track.enabled = !state.muted; });
       if (state.channel && state.channel.id !== channel.id) state.socket.emit('leaveChannel', { channelId: state.channel.id });
       if (state.dm) state.socket.emit('leaveDm', { dmId: state.dm.id });
       state.channel = channel; state.dm = null; state.mode = 'channel'; state.messages = [];
@@ -418,6 +458,10 @@
       $('#messages').innerHTML = '<div class="empty-chat"><strong>Live voice chat</strong>Channel members can join with a microphone, camera, or screen share.</div>';
       state.socket.emit('joinChannel', { channelId }, async payload => {
         if (payload?.error) { await leaveVoice(); return toast(payload.error, true); }
+        const members = [{ socketId: state.socket.id, user: state.me, muted: state.muted, deafened: state.deafened }, ...(payload.voicePeers || [])];
+        state.voiceMembersByChannel.set(channelId, members);
+        state.socket.emit('voiceStatus', { muted: state.muted, deafened: state.deafened });
+        render();
         for (const peer of payload.voicePeers || []) await createPeer(peer.socketId, true, peer.user);
       });
       toast(`Joined ${channel.name}`);
@@ -444,7 +488,7 @@
     const video = $('video', tile); video.srcObject = stream; video.muted = true; video.hidden = stream.getVideoTracks().length === 0;
     let audio = $(`[data-peer-audio="${CSS.escape(id)}"]`);
     if (!audio) { audio = document.createElement('audio'); audio.autoplay = true; audio.dataset.peerAudio = id; $('#audioContainer').appendChild(audio); }
-    audio.srcObject = stream;
+    audio.srcObject = stream; audio.muted = state.deafened;
   }
   function removePeer(id) { const entry = state.peers.get(id); entry?.pc.close(); state.peers.delete(id); $(`[data-peer-video="${CSS.escape(id)}"]`)?.remove(); $(`[data-peer-audio="${CSS.escape(id)}"]`)?.remove(); }
   async function leaveVoice(emit = true) {
@@ -464,6 +508,7 @@
     try {
       if (state.cameraTrack) { state.cameraTrack.stop(); state.localStream.removeTrack(state.cameraTrack); state.cameraTrack = null; $('[data-local-video]')?.remove(); }
       else { const stream = await navigator.mediaDevices.getUserMedia({ video: true }); state.cameraTrack = stream.getVideoTracks()[0]; state.localStream.addTrack(state.cameraTrack); state.peers.forEach(({ pc }) => pc.addTrack(state.cameraTrack, state.localStream)); addLocalVideo(state.localStream, 'You'); }
+      renderSidebar();
     } catch { toast('Camera is unavailable.', true); }
   }
   function addLocalVideo(stream, name) { let tile = $('[data-local-video]'); if (!tile) { tile = document.createElement('div'); tile.className = 'video-item'; tile.dataset.localVideo = 'true'; tile.innerHTML = `<video autoplay muted playsinline></video><span>${escapeHtml(name)}</span>`; $('#videoGrid').appendChild(tile); } $('video', tile).srcObject = stream; }
@@ -473,11 +518,14 @@
       if (state.screenTrack) { state.screenTrack.stop(); return; }
       const stream = await navigator.mediaDevices.getDisplayMedia({ video: true }); state.screenTrack = stream.getVideoTracks()[0]; addLocalVideo(stream, 'Screen share');
       state.peers.forEach(({ pc }) => { const sender = pc.getSenders().find(item => item.track?.kind === 'video'); if (sender) sender.replaceTrack(state.screenTrack); else pc.addTrack(state.screenTrack, stream); });
-      state.screenTrack.onended = () => { state.screenTrack = null; $('[data-local-video]')?.remove(); };
+      state.screenTrack.onended = () => { state.screenTrack = null; $('[data-local-video]')?.remove(); renderSidebar(); };
+      renderSidebar();
     } catch { toast('Screen sharing was canceled or is unavailable.', true); }
   }
 
-  $('#friendsNav').onclick = () => { if (state.channel && state.channel.id !== state.voiceChannel?.id) state.socket.emit('leaveChannel', { channelId: state.channel.id }); if (state.dm) state.socket.emit('leaveDm', { dmId: state.dm.id }); state.mode = 'friends'; state.channel = null; state.dm = null; render(); setMobileOpen(true); };
+  const openFriends = () => { if (state.channel && state.channel.id !== state.voiceChannel?.id) state.socket.emit('leaveChannel', { channelId: state.channel.id }); if (state.dm) state.socket.emit('leaveDm', { dmId: state.dm.id }); state.mode = 'friends'; state.channel = null; state.dm = null; render(); setMobileOpen(true); };
+  $('#friendsNav').onclick = openFriends;
+  $('.brand-mark').onclick = event => { event.preventDefault(); openFriends(); };
   $('#friendsAddButton').onclick = $('#addFriendButton').onclick = () => openModal('Add friend', 'Enter your friend’s exact username.', field('Username', 'username', 'e.g. arman'), 'Send request', async form => { await api('/api/friends', { method: 'POST', body: json({ username: form.get('username') }) }); toast('Friend request sent.'); });
   $('#createGroupDmButton').onclick = () => {
     if (state.friends.length < 2) return toast('You need at least two friends to start a group chat.', true);
@@ -694,17 +742,40 @@
       await refresh(); toast(role ? 'Role updated.' : 'Role created.'); setTimeout(() => roleModal(), 0);
     });
   }
+  async function openAvatarCropper(file) {
+    if (file.size > 2 * 1024 * 1024) return toast('Profile image must be 2 MB or smaller.', true);
+    if (!['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(file.type)) return toast('Choose a PNG, JPEG, GIF, or WebP image.', true);
+    const objectUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.src = objectUrl;
+    try { await image.decode(); } catch { URL.revokeObjectURL(objectUrl); return toast('This image could not be opened.', true); }
+    const side = Math.min(image.naturalWidth, image.naturalHeight);
+    let zoom = 1; let x = (image.naturalWidth - side) / 2; let y = (image.naturalHeight - side) / 2; let drag = null;
+    openModal('Edit profile picture', 'Drag the image inside the square and adjust the zoom.', `<div class="avatar-cropper"><canvas id="avatarCropCanvas" width="360" height="360" aria-label="Square avatar crop preview"></canvas><label class="avatar-zoom-label">Zoom<input id="avatarZoom" type="range" min="1" max="3" step="0.01" value="1"></label><div class="avatar-crop-actions"><button id="cancelAvatarCrop" class="modal-button" type="button">Cancel</button><button id="applyAvatarCrop" class="modal-button primary" type="button">Apply</button></div></div>`);
+    const canvas = $('#avatarCropCanvas'); const context = canvas.getContext('2d');
+    const draw = () => { const cropSide = side / zoom; x = Math.max(0, Math.min(image.naturalWidth - cropSide, x)); y = Math.max(0, Math.min(image.naturalHeight - cropSide, y)); canvas.width = canvas.height = 360; context.clearRect(0, 0, 360, 360); context.drawImage(image, x, y, cropSide, cropSide, 0, 0, 360, 360); };
+    draw();
+    $('#avatarZoom').oninput = event => { const cropSide = side / zoom; const centerX = x + cropSide / 2; const centerY = y + cropSide / 2; zoom = Number(event.currentTarget.value); const nextSide = side / zoom; x = centerX - nextSide / 2; y = centerY - nextSide / 2; draw(); };
+    canvas.onpointerdown = event => { drag = { startX: event.clientX, startY: event.clientY, x, y }; canvas.setPointerCapture(event.pointerId); };
+    canvas.onpointermove = event => { if (!drag) return; const cropSide = side / zoom; const scale = cropSide / canvas.clientWidth; x = drag.x - (event.clientX - drag.startX) * scale; y = drag.y - (event.clientY - drag.startY) * scale; draw(); };
+    canvas.onpointerup = () => { drag = null; };
+    $('#cancelAvatarCrop').onclick = () => modal.close();
+    $('#applyAvatarCrop').onclick = async event => {
+      const button = event.currentTarget; button.disabled = true;
+      try {
+        const output = document.createElement('canvas'); output.width = output.height = 512;
+        output.getContext('2d').drawImage(image, x, y, side / zoom, side / zoom, 0, 0, 512, 512);
+        const dataUrl = output.toDataURL('image/jpeg', 0.9); const data = dataUrl.split(',')[1];
+        await api('/api/me/avatar', { method: 'POST', body: json({ name: `${file.name.replace(/\.[^.]+$/, '') || 'avatar'}.jpg`, contentType: 'image/jpeg', data }) });
+        modal.close(); await refresh(); toast('Profile picture updated.');
+      } catch (error) { toast(error.message || 'Could not save profile picture.', true); button.disabled = false; }
+    };
+    modal.addEventListener('close', () => URL.revokeObjectURL(objectUrl), { once: true });
+  }
   function openAccountSettings() {
     const prefs = state.settings.notifications || {};
     const notificationOptions = `<div class="notification-settings"><strong>Notifications</strong><label><input type="checkbox" name="mentionToasts" ${prefs.mentionToasts === false ? '' : 'checked'}> In-app mention notifications</label><label><input type="checkbox" name="callToasts" ${prefs.callToasts === false ? '' : 'checked'}> Incoming call notifications</label><label><input type="checkbox" name="desktopNotifications" ${prefs.desktopNotifications ? 'checked' : ''}> Desktop notifications for mentions and calls</label><small>Desktop notifications require browser permission.</small></div>`;
     openModal('Account', 'Manage your profile, status, and notifications.', field('Display name', 'displayName', '', 'text', displayName(state.me)) + `<label class="field-label">Profile picture<input class="modal-input avatar-file-input" name="avatarFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></label><small class="avatar-file-note">PNG, JPEG, GIF, or WebP · up to 2 MB</small><label class="field-label">About me<textarea class="modal-textarea" name="about">${escapeHtml(state.me.about || '')}</textarea></label><label class="field-label">Status<select name="status" class="modal-select"><option value="online">Online</option><option value="idle">Idle</option><option value="dnd">Do not disturb</option><option value="invisible">Invisible</option></select></label>${notificationOptions}<div class="modal-actions"><button id="logoutButton" type="button" class="modal-button danger">Sign out</button></div>`, 'Save', async form => {
-      const avatarFile = form.get('avatarFile');
-      if (avatarFile instanceof File && avatarFile.size) {
-        if (avatarFile.size > 2 * 1024 * 1024) throw new Error('Profile image must be 2 MB or smaller.');
-        const bytes = new Uint8Array(await avatarFile.arrayBuffer()); let binary = '';
-        for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-        await api('/api/me/avatar', { method: 'POST', body: json({ name: avatarFile.name, contentType: avatarFile.type, data: btoa(binary) }) });
-      }
       let desktopNotifications = form.get('desktopNotifications') === 'on';
       if (desktopNotifications && typeof Notification !== 'undefined' && Notification.permission !== 'granted') desktopNotifications = await Notification.requestPermission() === 'granted';
       if (desktopNotifications && typeof Notification === 'undefined') desktopNotifications = false;
@@ -712,6 +783,7 @@
       await refresh(); toast(desktopNotifications || !form.get('desktopNotifications') ? 'Account settings saved.' : 'Settings saved, but desktop notification permission is off.');
     });
     const status = $('select[name=status]', modalContent); if (status) status.value = state.me.availability || state.me.status || 'online';
+    $('input[name=avatarFile]', modalContent).onchange = event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) openAvatarCropper(file); };
     $('#logoutButton').onclick = async () => { await api('/api/auth/logout', { method: 'POST', body: '{}' }); location.href = '/'; };
   }
   $('#userSettingsButton').onclick = $('#accountMenuButton').onclick = openAccountSettings;
@@ -773,9 +845,17 @@
   $('#dmVideoCall').onclick = () => { if (state.dm) startDmCall(state.dm.id, true); };
   $('#acceptDmCall').onclick = () => { const call = state.incomingDmCall; if (call) startDmCall(call.dmId, call.video, false); };
   $('#declineDmCall').onclick = () => { if (!state.incomingDmCall) return; state.socket.emit('declineDmCall', { dmId: state.incomingDmCall.dmId }); clearTimeout(state.dmCallInviteTimer); state.incomingDmCall = null; renderHeader(); };
-  $('#voiceMute').onclick = event => { state.muted = !state.muted; state.localStream?.getAudioTracks().forEach(track => track.enabled = !state.muted); event.currentTarget.classList.toggle('active', state.muted); event.currentTarget.textContent = state.muted ? 'Mute' : 'Mic'; };
-  $('#voiceDeafen').onclick = event => { state.deafened = !state.deafened; $$('audio', $('#audioContainer')).forEach(audio => audio.muted = state.deafened); event.currentTarget.classList.toggle('active', state.deafened); event.currentTarget.textContent = state.deafened ? 'Deafen' : 'Audio'; };
+  $('#voiceMute').onclick = () => { state.muted = !state.muted; state.localStream?.getAudioTracks().forEach(track => track.enabled = !state.muted); updateVoiceSelfStatus(); };
+  $('#voiceDeafen').onclick = () => { state.deafened = !state.deafened; $$('audio', $('#audioContainer')).forEach(audio => audio.muted = state.deafened); updateVoiceSelfStatus(); };
   $('#voiceCamera').onclick = toggleCamera; $('#voiceShare').onclick = toggleShare;
+  function updateVoiceSelfStatus() {
+    const self = state.voiceChannel && state.voiceMembersByChannel.get(state.voiceChannel.id)?.find(member => member.user.id === state.me.id);
+    if (self) { self.muted = state.muted; self.deafened = state.deafened; }
+    state.socket.emit('voiceStatus', { muted: state.muted, deafened: state.deafened });
+    renderSidebar();
+    renderAccount();
+    if (state.channel?.type === 'voice') renderVoiceMembers();
+  }
   $$('.friend-tab').forEach(button => button.onclick = () => { state.friendTab = button.dataset.friendTab; renderFriends(); });
   $('#searchInput').addEventListener('keydown', async event => {
     if (event.key !== 'Enter') return;
@@ -930,8 +1010,21 @@
   socket.on('dmMessageDeleted', payload => { if (state.mode === 'dm' && state.dm?.id === payload.dmId) { state.messages = state.messages.filter(item => item.id !== payload.id); renderMessages(); } });
   socket.on('typing', payload => { if (state.channel?.id !== payload.channelId) return; const el = $('#typingIndicator'); el.hidden = false; el.textContent = `${payload.user} is typing…`; clearTimeout(el._timer); el._timer = setTimeout(() => el.hidden = true, 1800); });
   socket.on('dmTyping', payload => { if (state.dm?.id !== payload.dmId || state.mode !== 'dm') return; const el = $('#typingIndicator'); el.hidden = false; el.textContent = `${payload.user} is typing…`; clearTimeout(el._timer); el._timer = setTimeout(() => el.hidden = true, 1800); });
-  socket.on('voicePeerJoined', async peer => { if (!state.voiceChannel && !state.callDmId) return; try { await createPeer(peer.socketId, false, peer.user); } catch (e) { toast('Could not connect to a member.', true); } });
-  socket.on('voicePeerLeft', peer => removePeer(peer.socketId));
+  socket.on('voicePeerJoined', async peer => { if (!state.voiceChannel && !state.callDmId) return; try { await createPeer(peer.socketId, false, peer.user); renderSidebar(); } catch (e) { toast('Could not connect to a member.', true); } });
+  socket.on('voiceMembersChanged', payload => {
+    if (!payload?.channelId || !Array.isArray(payload.members)) return;
+    state.voiceMembersByChannel.set(payload.channelId, payload.members.filter(member => member?.user?.id));
+    renderSidebar();
+    if (state.voiceChannel?.id === payload.channelId && state.channel?.type === 'voice') renderVoiceMembers();
+  });
+  socket.on('voicePeerLeft', peer => {
+    removePeer(peer.socketId);
+    if (state.voiceChannel) {
+      const members = state.voiceMembersByChannel.get(state.voiceChannel.id) || [];
+      state.voiceMembersByChannel.set(state.voiceChannel.id, members.filter(member => member.socketId !== peer.socketId));
+      renderSidebar(); if (state.channel?.type === 'voice') renderVoiceMembers();
+    } else renderSidebar();
+  });
   socket.on('offer', async payload => { if (!state.voiceChannel && !state.callDmId) return; try { const pc = await createPeer(payload.caller, false, payload.user); await pc.setRemoteDescription(payload.offer); const answer = await pc.createAnswer(); await pc.setLocalDescription(answer); socket.emit('answer', { target: payload.caller, answer }); } catch { toast('Could not start the call.', true); } });
   socket.on('answer', async payload => { const pc = state.peers.get(payload.caller)?.pc; if (pc) await pc.setRemoteDescription(payload.answer); });
   socket.on('ice-candidate', async (candidate, caller) => { const pc = state.peers.get(caller)?.pc; if (pc && candidate) try { await pc.addIceCandidate(candidate); } catch { /* late candidate */ } });

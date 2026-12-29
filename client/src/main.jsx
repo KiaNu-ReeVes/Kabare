@@ -81,7 +81,7 @@ function AuthPage() {
 function AppShell() {
   return <div className="app-shell">
     <nav className="server-rail" aria-label="Servers">
-      <a className="brand-mark" href="/app" aria-label="KAVARE home">K</a>
+      <a className="brand-mark" href="/app" aria-label="Direct messages and friends" title="Direct messages and friends">K</a>
       <div className="rail-separator" />
       <div id="serverRail" className="server-list" />
       <button id="addServerButton" className="server-add" type="button" title="Create or join a server">+</button>
@@ -97,21 +97,23 @@ function AppShell() {
       </header>
       <div className="side-scroll">
         <button id="friendsNav" className="main-nav active" type="button"><span className="nav-icon">♧</span>Friends<span id="friendCount" className="nav-count" /></button>
-        <div className="nav-caption"><span>Direct messages</span><span className="nav-tools"><button id="createGroupDmButton" type="button" className="tiny-action" title="New group chat">♧</button><button id="addFriendButton" type="button" className="tiny-action" title="Add friend">＋</button></span></div>
+        <div id="dmNavCaption" className="nav-caption"><span>Direct messages</span><span className="nav-tools"><button id="createGroupDmButton" type="button" className="tiny-action" title="New group chat">♧</button><button id="addFriendButton" type="button" className="tiny-action" title="Add friend">＋</button></span></div>
         <div id="dmList" className="dm-list" />
-        <div className="nav-caption channel-caption"><span>Text channels</span><span className="nav-tools"><button id="addTextCategory" className="tiny-action manager-only" type="button" title="Add text category">▤</button><button id="addTextChannel" className="tiny-action manager-only" type="button" title="Add text channel">＋</button></span></div>
+        <div id="textChannelsCaption" className="nav-caption channel-caption"><span>Text channels</span><span className="nav-tools"><button id="addTextCategory" className="tiny-action manager-only" type="button" title="Add text category">▤</button><button id="addTextChannel" className="tiny-action manager-only" type="button" title="Add text channel">＋</button></span></div>
         <div id="textChannels" className="channel-list" />
-        <div className="nav-caption"><span>Voice channels</span><span className="nav-tools"><button id="addVoiceCategory" className="tiny-action manager-only" type="button" title="Add voice category">▤</button><button id="addVoiceChannel" className="tiny-action manager-only" type="button" title="Add voice channel">＋</button></span></div>
+        <div id="voiceChannelsCaption" className="nav-caption"><span>Voice channels</span><span className="nav-tools"><button id="addVoiceCategory" className="tiny-action manager-only" type="button" title="Add voice category">▤</button><button id="addVoiceChannel" className="tiny-action manager-only" type="button" title="Add voice channel">＋</button></span></div>
         <div id="voiceChannels" className="channel-list" />
-        <div className="voice-card" id="voiceCard" hidden>
-          <div className="voice-card-top"><span className="online-dot" /><span id="voiceCardLabel">VOICE CONNECTED</span><button id="leaveVoice" type="button" title="Leave voice">×</button></div>
-          <strong id="voiceChannelName">Lounge</strong>
-          <div className="voice-card-controls"><button id="voiceMute" type="button">Mic</button><button id="voiceDeafen" type="button">Audio</button><button id="voiceCamera" type="button">Camera</button><button id="voiceShare" type="button">Share</button></div>
-        </div>
       </div>
-      <footer className="account-bar">
+      <div className="voice-card" id="voiceCard" hidden>
+        <div className="voice-card-top"><span className="voice-card-icon">◉</span><div className="voice-card-heading"><span id="voiceCardLabel">VOICE CONNECTED</span><strong id="voiceChannelName">Lounge</strong></div><button id="leaveVoice" type="button" title="Disconnect from voice">↗</button></div>
+        <div id="voiceCardMembers" className="voice-card-members" aria-label="Other people in voice" />
+        <div className="voice-card-controls"><button id="voiceCamera" type="button" title="Turn camera on">▣</button><button id="voiceShare" type="button" title="Share screen">▱</button></div>
+      </div>
+      <footer id="accountBar" className="account-bar">
         <div id="accountAvatar" className="avatar account-avatar" />
         <div className="account-copy"><strong id="accountName">KAVARE</strong><small id="accountStatus">Online</small></div>
+        <button id="voiceMute" type="button" className="account-menu voice-control" title="Mute microphone" aria-label="Mute microphone">🎙</button>
+        <button id="voiceDeafen" type="button" className="account-menu voice-control" title="Deafen" aria-label="Deafen">◖</button>
         <button id="accountMenuButton" type="button" className="account-menu" title="Account settings">⚙</button>
       </footer>
     </aside>

@@ -7,10 +7,19 @@
   "scripts": {
     "start": "npm run build && node server.js",
     "dev": "vite --host 0.0.0.0",
-    "build": "vite build"
+    "build": "vite build",
+    "db:migrate": "node scripts/migrate-db.js",
+    "db:import": "node scripts/import-platform-json.js",
+    "test:db": "node --test test/database-integration.test.js",
+    "test:auth": "node --test test/authentication-phase1.test.js",
+    "test:events": "node --test test/server-event-repository.test.js",
+    "test:social": "node --test test/social-repository.test.js",
+    "test:dms": "node --test test/direct-message-repository.test.js"
   },
   "dependencies": {
+    "dotenv": "^18.0.10",
     "express": "^5.1.0",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "socket.io": "^4.8.1"

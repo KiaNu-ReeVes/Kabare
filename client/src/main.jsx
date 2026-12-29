@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 
@@ -78,58 +78,262 @@ function AuthPage() {
   </div>;
 }
 
+function AppShell() {
+  return <div className="app-shell">
+    <nav className="server-rail" aria-label="Servers">
+      <a className="brand-mark" href="/app" aria-label="KAVARE home">K</a>
+      <div className="rail-separator" />
+      <div id="serverRail" className="server-list" />
+      <button id="addServerButton" className="server-add" type="button" title="Create or join a server">+</button>
+      <button id="userSettingsButton" className="rail-settings" type="button" title="Account settings">⚙</button>
+    </nav>
+    <aside className="channel-sidebar">
+      <header className="workspace-heading">
+        <button id="activeServerMenu" className="workspace-select" type="button">
+          <span id="activeServerIcon" className="workspace-icon">K</span>
+          <span className="workspace-copy"><strong id="activeServerName">Your spaces</strong><small>KAVARE community</small></span>
+          <span className="chevron">⌄</span>
+        </button>
+      </header>
+      <div className="side-scroll">
+        <button id="friendsNav" className="main-nav active" type="button"><span className="nav-icon">♧</span>Friends<span id="friendCount" className="nav-count" /></button>
+        <div className="nav-caption"><span>Direct messages</span><span className="nav-tools"><button id="createGroupDmButton" type="button" className="tiny-action" title="New group chat">♧</button><button id="addFriendButton" type="button" className="tiny-action" title="Add friend">＋</button></span></div>
+        <div id="dmList" className="dm-list" />
+        <div className="nav-caption channel-caption"><span>Text channels</span><span className="nav-tools"><button id="addTextCategory" className="tiny-action manager-only" type="button" title="Add text category">▤</button><button id="addTextChannel" className="tiny-action manager-only" type="button" title="Add text channel">＋</button></span></div>
+        <div id="textChannels" className="channel-list" />
+        <div className="nav-caption"><span>Voice channels</span><span className="nav-tools"><button id="addVoiceCategory" className="tiny-action manager-only" type="button" title="Add voice category">▤</button><button id="addVoiceChannel" className="tiny-action manager-only" type="button" title="Add voice channel">＋</button></span></div>
+        <div id="voiceChannels" className="channel-list" />
+        <div className="voice-card" id="voiceCard" hidden>
+          <div className="voice-card-top"><span className="online-dot" /><span id="voiceCardLabel">VOICE CONNECTED</span><button id="leaveVoice" type="button" title="Leave voice">×</button></div>
+          <strong id="voiceChannelName">Lounge</strong>
+          <div className="voice-card-controls"><button id="voiceMute" type="button">Mic</button><button id="voiceDeafen" type="button">Audio</button><button id="voiceCamera" type="button">Camera</button><button id="voiceShare" type="button">Share</button></div>
+        </div>
+      </div>
+      <footer className="account-bar">
+        <div id="accountAvatar" className="avatar account-avatar" />
+        <div className="account-copy"><strong id="accountName">KAVARE</strong><small id="accountStatus">Online</small></div>
+        <button id="accountMenuButton" type="button" className="account-menu" title="Account settings">⚙</button>
+      </footer>
+    </aside>
+    <main className="main-view">
+      <header className="main-header">
+        <div className="channel-heading"><span id="channelGlyph" className="channel-glyph">#</span><div><h1 id="viewTitle">Friends</h1><p id="viewSubtitle">Your people are right here.</p></div></div>
+        <div className="header-actions">
+          <button id="inviteButton" className="subtle-button manager-only" type="button">Invite to server</button>
+          <button id="serverSettingsButton" className="icon-button manager-only" type="button" title="Server settings">⚙</button>
+          <button id="channelNotificationsButton" className="icon-button" type="button" title="Channel notifications" hidden>♩</button>
+          <button id="channelSettingsButton" className="icon-button manager-only" type="button" title="Channel settings">⋯</button>
+          <button id="dmSettingsButton" className="icon-button" type="button" title="Group chat settings" hidden>⋯</button>
+          <button id="dmVoiceCall" className="subtle-button" type="button" hidden>Voice call</button>
+          <button id="dmVideoCall" className="icon-button" type="button" title="Video call" hidden>▣</button>
+          <label className="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Search KAVARE" autoComplete="off" /><kbd>Ctrl K</kbd></label>
+        </div>
+      </header>
+      <section id="friendsView" className="friends-view" hidden>
+        <div className="friends-toolbar"><div className="friends-tabs"><button className="friend-tab active" data-friend-tab="all">All</button><button className="friend-tab" data-friend-tab="online">Online</button><button className="friend-tab" data-friend-tab="pending">Pending</button><button className="friend-tab" data-friend-tab="blocked">Blocked</button></div><button id="friendsAddButton" className="primary-button small" type="button">Add friend</button></div>
+        <div id="friendsContent" className="friends-content" />
+      </section>
+      <section id="channelView" className="channel-view">
+        <div id="dmCallInvite" className="dm-call-invite" hidden><span id="dmCallInviteText">Incoming call</span><button id="acceptDmCall" className="modal-button primary" type="button">Join</button><button id="declineDmCall" className="modal-button danger" type="button">Decline</button></div>
+        <div id="videoStage" className="video-stage" hidden><div id="videoGrid" className="video-grid" /></div>
+        <div id="messages" className="messages" aria-live="polite" />
+        <div id="typingIndicator" className="typing-indicator" hidden />
+        <button id="pinnedWrap" className="pinned-wrap" type="button" hidden><span className="pinned-label">✦ Pinned messages</span><span id="pinnedMessages" className="pinned-messages" /></button>
+        <div id="replyBanner" className="reply-banner" hidden><span id="replyText" /><button id="cancelReply" type="button" aria-label="Cancel reply">×</button></div>
+        <form id="messageForm" className="composer">
+          <button id="attachmentButton" className="composer-action" type="button" title="Attach file">＋</button>
+          <input id="attachmentInput" type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain,audio/mpeg,audio/ogg,video/mp4" />
+          <input id="messageInput" autoComplete="off" maxLength="4000" placeholder="Message… (@username to mention)" aria-label="Message" />
+          <button id="emojiButton" className="composer-action" type="button" title="Add emoji">☺</button>
+          <button className="send-button" type="submit" aria-label="Send message">➤</button>
+        </form>
+        <div className="chat-footer-line">Made for calm, clear conversation.</div>
+      </section>
+      <aside id="membersPanel" className="members-panel">
+        <div className="members-title">Members <span id="memberCount">0</span></div>
+        <div className="member-section-title">Online <span id="onlineCount">0</span></div>
+        <div id="membersList" className="members-list" />
+      </aside>
+    </main>
+    <dialog id="modal" className="modal"><div className="modal-shell"><button id="modalClose" className="modal-close" type="button" aria-label="Close">×</button><div id="modalContent" /></div></dialog>
+    <div id="toast" className="toast" role="status" aria-live="polite" />
+    <div id="audioContainer" hidden />
+  </div>;
+}
+
 function MainApp() {
-  const host = useRef(null);
+  const [error, setError] = useState('');
   useEffect(() => {
+    let active = true;
     const invite = location.pathname.startsWith('/invite/') ? decodeURIComponent(location.pathname.split('/').pop()) : '';
     document.body.dataset.invite = invite;
-    let active = true;
-    (async () => {
-      try {
-        const response = await fetch('/app-shell.html', { credentials: 'same-origin' });
-        if (!response.ok) throw new Error('The app could not be loaded.');
-        const markup = await response.text();
-        if (!active || !host.current) return;
-        host.current.innerHTML = markup;
-        await loadSocketClient();
-        const script = document.createElement('script');
-        script.src = '/app.js';
-        script.async = true;
-        document.body.appendChild(script);
-      } catch (err) {
-        if (active && host.current) host.current.textContent = err.message;
-      }
-    })();
-    return () => { active = false; };
+    let script;
+    loadSocketClient().then(() => {
+      if (!active) return;
+      script = document.createElement('script');
+      script.src = '/app.js'; script.async = true; document.body.appendChild(script);
+    }).catch(err => { if (active) setError(err.message); });
+    return () => { active = false; script?.remove(); delete document.body.dataset.invite; };
   }, []);
-  return <div ref={host} />;
+  return <><AppShell />{error && <div className="toast show error" role="alert">{error}</div>}</>;
+}
+
+function RoomVideoTile({ tile }) {
+  const video = useRef(null);
+  useEffect(() => {
+    if (!video.current) return;
+    video.current.srcObject = tile.stream;
+    video.current.play().catch(() => {});
+    return () => { if (video.current) video.current.srcObject = null; };
+  }, [tile.stream]);
+  return <div className={`video-item ${tile.className || ''}`} id={tile.id} data-user={tile.userId} data-type={tile.mediaType}>
+    <video ref={video} autoPlay playsInline muted={tile.local} />
+    <div className="video-username">{tile.label}</div>
+  </div>;
+}
+
+function RoomShell({ roomId, username }) {
+  const [members, setMembers] = useState([]);
+  const [messages, setMessages] = useState([]);
+  const [videoTiles, setVideoTiles] = useState([]);
+  const chatList = useRef(null);
+  const stickToBottom = useRef(true);
+  const restoreScroll = useRef(null);
+  useEffect(() => {
+    const onUsers = event => {
+      const nextMembers = event.detail || [];
+      setMembers(nextMembers);
+      setVideoTiles(previous => previous.map(tile => {
+        if (!tile.userId || tile.local) return tile;
+        const member = nextMembers.find(user => user.id === tile.userId);
+        return { ...tile, label: `${member?.username || 'Unknown user'}${tile.mediaType === 'screen' ? ' (screen share)' : ''}` };
+      }));
+    };
+    const onVideo = event => {
+      const update = event.detail;
+      if (!update) return;
+      if (update.action === 'remove') setVideoTiles(previous => previous.filter(tile => tile.id !== update.id));
+      else if (update.action === 'remove-user') setVideoTiles(previous => previous.filter(tile => tile.userId !== update.userId || (update.mediaType && tile.mediaType !== update.mediaType)));
+      else if (update.tile) setVideoTiles(previous => [...previous.filter(tile => tile.id !== update.tile.id), update.tile]);
+    };
+    const onMessage = event => {
+      stickToBottom.current = Boolean(event.detail?.stickToBottom);
+      setMessages(previous => [...previous, event.detail.message]);
+    };
+    const onHistory = event => {
+      stickToBottom.current = true;
+      setMessages(event.detail?.messages || []);
+    };
+    const onHistoryPage = event => {
+      const page = event.detail?.messages || [];
+      const current = chatList.current;
+      if (current) restoreScroll.current = { height: current.scrollHeight, top: current.scrollTop };
+      setMessages(previous => {
+        const known = new Set(previous.map(message => message.id).filter(Boolean));
+        return [...page.filter(message => !message.id || !known.has(message.id)), ...previous];
+      });
+    };
+    document.addEventListener('kavare:room-users', onUsers);
+    document.addEventListener('kavare:room-message', onMessage);
+    document.addEventListener('kavare:room-history', onHistory);
+    document.addEventListener('kavare:room-history-page', onHistoryPage);
+    document.addEventListener('kavare:room-video', onVideo);
+    return () => {
+      document.removeEventListener('kavare:room-users', onUsers);
+      document.removeEventListener('kavare:room-message', onMessage);
+      document.removeEventListener('kavare:room-history', onHistory);
+      document.removeEventListener('kavare:room-history-page', onHistoryPage);
+      document.removeEventListener('kavare:room-video', onVideo);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const current = chatList.current;
+    if (!current) return;
+    if (restoreScroll.current) {
+      current.scrollTop = restoreScroll.current.top + current.scrollHeight - restoreScroll.current.height;
+      restoreScroll.current = null;
+    } else if (stickToBottom.current) {
+      current.scrollTop = current.scrollHeight;
+    }
+  }, [messages]);
+  return <>
+    <nav className="server-rail" aria-label="Servers">
+      <div className="rail-mark" title="KAVARE">K</div><div className="rail-divider" />
+      <div className="rail-button active" title="Current space">✦</div>
+      <div className="rail-button" title="Friends’ messages">♧</div>
+      <div className="rail-divider" /><div className="rail-button rail-add" title="Add a server">+</div>
+      <div className="rail-button" style={{ marginTop: 'auto' }} title="Settings">⚙</div>
+    </nav>
+    <aside className="sidebar">
+      <div className="room-header"><div className="workspace-switch"><div><h3>KAVARE<small>Friends community</small></h3></div><span className="switch-caret">⌄</span></div></div>
+      <div className="channel-nav">
+        <div className="nav-row"><span className="nav-glyph">♙</span><span>Friends</span></div>
+        <div className="nav-row"><span className="nav-glyph">⌕</span><span>Discover spaces</span></div>
+        <div className="nav-section"><span>Text channels</span><em>＋</em></div>
+        <div className="channel-current"><span className="hash">#</span><span>{roomId}</span></div>
+        <div className="nav-section"><span>Voice channels</span><em>＋</em></div>
+        <div className="channel-current voice-link"><span className="nav-glyph">♫</span><span>Lounge</span></div>
+        <div className="member-heading"><span>Your spaces</span><span>⌄</span></div>
+        <div className="voice-connected"><span className="status">● VOICE CONNECTED</span><span className="room">Lounge</span><span className="meta">Mic · Audio · Leave</span></div>
+      </div>
+      <div className="control-panel">
+        <div className="my-info"><div className="avatar" /><span>{username}</span></div>
+        <div className="buttons">
+          <button className="btn btn-webcam" id="webcamBtn" aria-label="Camera off" title="Camera" onClick={() => window.toggleWebcam?.()}>Camera</button>
+          <button className="btn btn-share" id="shareScreenBtn" aria-label="Share screen" title="Share screen" onClick={() => window.toggleScreenShare?.()}>Share screen</button>
+          <button className="btn btn-mute" id="muteBtn" aria-label="Mic on" title="Mic" onClick={() => window.toggleMute?.()}>Mic</button>
+          <button className="btn btn-deafen" id="deafenBtn" aria-label="Audio on" title="Audio" onClick={() => window.toggleDeafen?.()}>Audio</button>
+        </div>
+      </div>
+    </aside>
+    <main className="main-panel">
+      <header className="room-topbar">
+        <div className="room-title"><span className="topbar-channel-icon">#</span><span>{roomId}<small>A place for conversation</small></span></div>
+        <div className="topbar-actions"><span className="topbar-pill"><i /><span id="onlineCount">1 online</span></span><span className="topbar-pill hide-small" id="roomStatus" role="status" aria-live="polite">Connecting…</span></div>
+      </header>
+      <div className="room-body">
+        <div className="chat-area">
+          <div id="video-container" className={videoTiles.length ? 'active' : ''}><div className="video-grid" id="videoGrid">{videoTiles.map(tile => <RoomVideoTile key={tile.id} tile={tile} />)}</div><button id="fullscreenBtn" title="Toggle fullscreen">⛶</button></div>
+          <div className="chat-messages" id="chat-messages" ref={chatList} aria-live="polite">
+            {messages.map((message, index) => message.type === 'system'
+              ? <div className="msg-system" key={message.id || `system-${index}`}>{message.text}</div>
+              : <div className="message" key={message.id || `message-${index}`}><span className="msg-header">{message.username || message.user || 'User'}</span><span>{message.text}</span></div>)}
+          </div>
+          <div className="pinned-card"><strong>✦ Pinned messages</strong><p>No pinned messages yet.</p></div>
+          <div className="chat-input-wrapper"><form className="composer" id="chatForm"><span className="composer-tool" aria-hidden="true">＋</span><input type="text" id="chatInput" className="chat-input" placeholder={`Message #${roomId}`} autoComplete="off" /><span className="composer-tool" aria-hidden="true">☺</span><button className="send-button" type="submit" title="Send message" aria-label="Send message">➤</button></form></div>
+        </div>
+        <aside className="members-panel">
+          <div className="members-header">Members <span>· <span id="memberCount">{members.length.toLocaleString('en-US')}</span></span></div>
+          <div className="member-group-label">Online — <span id="membersOnlineCount">{members.length.toLocaleString('en-US')}</span></div>
+          <ul id="users" className="user-list members-list">{members.map(member => <li data-id={member.id} key={member.id}><div className="avatar" /><span className="user-name">{member.username}{member.isSelf ? ' (you)' : ''}</span>{member.status?.deafened || member.status?.muted ? <span className={`user-status ${member.status.deafened ? 'deafened' : 'muted'}`} title={member.status.deafened ? 'Audio off' : 'Mic muted'}>{member.status.deafened ? '⊘' : '◖'}</span> : null}</li>)}</ul>
+        </aside>
+      </div>
+    </main>
+    <div id="audio-container" />
+  </>;
 }
 
 function LegacyRoom() {
-  const host = useRef(null);
+  const [roomId] = useState(() => decodeURIComponent(location.pathname.split('/').pop() || 'room1').slice(0, 100));
+  const [username] = useState(() => (new URLSearchParams(location.search).get('user') || `user_${Math.floor(Math.random() * 1000)}`).slice(0, 50));
+  const [error, setError] = useState('');
   useEffect(() => {
-    const roomId = decodeURIComponent(location.pathname.split('/').pop() || 'room1');
-    const username = new URLSearchParams(location.search).get('user') || `user_${Math.floor(Math.random() * 1000)}`;
-    document.body.dataset.roomId = roomId.slice(0, 100);
-    document.body.dataset.username = username.slice(0, 50);
+    document.body.dataset.roomId = roomId;
+    document.body.dataset.username = username;
     document.body.classList.add('legacy-room-page');
     const stylesheet = document.createElement('link');
     stylesheet.rel = 'stylesheet'; stylesheet.href = '/room.css'; document.head.appendChild(stylesheet);
     let active = true;
+    let script;
     (async () => {
-      const response = await fetch('/room-template.html');
-      if (!response.ok) throw new Error('The room could not be loaded.');
-      const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-      const markup = (await response.text()).replaceAll('__ROOM_ID__', escapeHtml(roomId)).replaceAll('__USERNAME__', escapeHtml(username));
-      if (!active || !host.current) return;
-      host.current.innerHTML = markup;
       await loadSocketClient();
-      const script = document.createElement('script');
+      if (!active) return;
+      script = document.createElement('script');
       script.src = '/room.js'; script.async = true; document.body.appendChild(script);
-    })().catch(err => { if (active && host.current) host.current.textContent = err.message; });
-    return () => { active = false; document.body.classList.remove('legacy-room-page'); stylesheet.remove(); };
-  }, []);
-  return <div ref={host} />;
+    })().catch(err => { if (active) setError(err.message); });
+    return () => { active = false; script?.remove(); document.body.classList.remove('legacy-room-page'); delete document.body.dataset.roomId; delete document.body.dataset.username; stylesheet.remove(); };
+  }, [roomId, username]);
+  return <><RoomShell roomId={roomId} username={username} />{error && <div className="toast show error" role="alert">{error}</div>}</>;
 }
 
 function App() {

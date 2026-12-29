@@ -11,7 +11,7 @@
       "status": "online",
       "about": "",
       "createdAt": "2026-12-28T11:56:04.038Z",
-      "avatarAttachmentId": "file_HcXFmXLInTlU"
+      "avatarAttachmentId": "file_543WtXy7G9P8"
     }
   },
   "sessions": {
@@ -30,6 +30,10 @@
     "session_Ar6P3vwrW_IG": {
       "userId": "user_inw7BFzYbXU0",
       "expiresAt": 1801052779961
+    },
+    "session_kElLCfdbI-ER": {
+      "userId": "user_inw7BFzYbXU0",
+      "expiresAt": 1801127636186
     }
   },
   "servers": {
@@ -39,7 +43,7 @@
       "ownerId": "user_inw7BFzYbXU0",
       "createdAt": "2026-12-28T09:47:22.394Z",
       "icon": "K",
-      "description": "جایی برای گفتگوهای خوب"
+      "description": "A place for good conversations"
     },
     "server_mG8dw1AOluOw": {
       "id": "server_mG8dw1AOluOw",
@@ -75,7 +79,7 @@
     "server_kavare": {
       "role_everyone": {
         "id": "role_everyone",
-        "name": "همه",
+        "name": "Everyone",
         "color": "#89949D",
         "permissions": [],
         "position": 0
@@ -97,14 +101,14 @@
     "server_mG8dw1AOluOw": {
       "role_Q5eHRBMafDEf": {
         "id": "role_Q5eHRBMafDEf",
-        "name": "همه",
+        "name": "Everyone",
         "color": "#89949D",
         "permissions": [],
         "position": 0
       },
       "role_VdfQRRHO8L22": {
         "id": "role_VdfQRRHO8L22",
-        "name": "مدیر",
+        "name": "Admin",
         "color": "#22CEBA",
         "permissions": [
           "manageChannels",
@@ -180,6 +184,9 @@
   "channelActivity": {
     "channel_general": {
       "user_inw7BFzYbXU0": 1798460783770
+    },
+    "channel_x53vl6wNj0J6": {
+      "user_inw7BFzYbXU0": 1798531040417
     }
   },
   "events": {},
@@ -189,7 +196,7 @@
       "serverId": "server_kavare",
       "name": "general",
       "type": "text",
-      "topic": "گپ و گفت اینجاست",
+      "topic": "A space for conversation",
       "position": 0,
       "createdAt": "2026-12-28T09:47:22.394Z",
       "categoryId": "category_u31Kcq0ZLrRG",
@@ -198,7 +205,7 @@
     "channel_lounge": {
       "id": "channel_lounge",
       "serverId": "server_kavare",
-      "name": "گفتگوی زنده",
+      "name": "Lounge",
       "type": "voice",
       "topic": "",
       "position": 1,
@@ -208,7 +215,7 @@
     "category_u31Kcq0ZLrRG": {
       "id": "category_u31Kcq0ZLrRG",
       "serverId": "server_kavare",
-      "name": "متنی",
+      "name": "Text",
       "type": "category",
       "channelType": "text",
       "position": 0,
@@ -217,7 +224,7 @@
     "category_O42kaUhK2D7l": {
       "id": "category_O42kaUhK2D7l",
       "serverId": "server_kavare",
-      "name": "صوتی",
+      "name": "Voice",
       "type": "category",
       "channelType": "voice",
       "position": 1,
@@ -226,7 +233,7 @@
     "category_EQQX7AIyoVO5": {
       "id": "category_EQQX7AIyoVO5",
       "serverId": "server_mG8dw1AOluOw",
-      "name": "متنی",
+      "name": "Text",
       "type": "category",
       "channelType": "text",
       "position": 0,
@@ -235,7 +242,7 @@
     "category_sRakB9WW3MZH": {
       "id": "category_sRakB9WW3MZH",
       "serverId": "server_mG8dw1AOluOw",
-      "name": "صوتی",
+      "name": "Voice",
       "type": "category",
       "channelType": "voice",
       "position": 1,
@@ -290,19 +297,34 @@
       "replyTo": null,
       "reactions": {},
       "pinned": false
+    },
+    "message_QLkywqi2-V3s": {
+      "id": "message_QLkywqi2-V3s",
+      "serverId": "server_mG8dw1AOluOw",
+      "channelId": "channel_x53vl6wNj0J6",
+      "authorId": "user_inw7BFzYbXU0",
+      "authorName": "KiaN",
+      "text": "ss",
+      "mentions": [],
+      "attachment": null,
+      "createdAt": "2026-12-29T07:57:20.417Z",
+      "editedAt": null,
+      "replyTo": null,
+      "reactions": {},
+      "pinned": false
     }
   },
   "threads": {},
   "attachments": {
-    "file_HcXFmXLInTlU": {
-      "id": "file_HcXFmXLInTlU",
+    "file_543WtXy7G9P8": {
+      "id": "file_543WtXy7G9P8",
       "ownerId": "user_inw7BFzYbXU0",
       "scope": "avatar",
       "targetId": "user_inw7BFzYbXU0",
       "name": "30653586-8a0d-46a0-82e6-ffb7b1ca4b4b.png",
       "contentType": "image/png",
-      "size": 904226,
-      "createdAt": "2026-12-29T06:36:18.307Z"
+      "size": 874660,
+      "createdAt": "2026-12-29T09:20:03.582Z"
     }
   },
   "friends": {},
@@ -316,6 +338,10 @@
         "channel_general": {
           "messageId": "message_biNYW13TnIyc",
           "at": "2026-12-28T12:26:23.770Z"
+        },
+        "channel_x53vl6wNj0J6": {
+          "messageId": "message_QLkywqi2-V3s",
+          "at": "2026-12-29T07:57:20.417Z"
         }
       },
       "dms": {}

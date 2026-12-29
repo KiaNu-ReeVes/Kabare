@@ -10,10 +10,10 @@ let isScreenSharing = false;
 let isWebcamEnabled = false;
 
 const peers = {};
+const screenSharers = new Map();
 const audioContainer = document.getElementById('audio-container');
 const videoContainer = document.getElementById('video-container');
 const fullscreenBtn = document.getElementById('fullscreenBtn');
-const videoGrid = document.getElementById('videoGrid');
 
 let currentUsers = [];
 const userStatuses = {};
@@ -29,20 +29,37 @@ const configuration = {
     ]
 };
 
-navigator.mediaDevices.getUserMedia({ video: false, audio: true }).then(stream => {
-    localStream = stream;
+const roomStatus = document.getElementById('roomStatus');
+
+function setRoomStatus(message) {
+    if (roomStatus) roomStatus.textContent = message;
+}
+
+socket.on('connect', () => {
     socket.emit('joinRoom', { username, room: roomId });
-}).catch(err => {
-    alert('Please allow microphone access.');
-    console.error(err);
+    setRoomStatus(localStream ? 'Voice is ready' : 'Joined · microphone optional');
 });
+
+socket.on('disconnect', () => setRoomStatus('Reconnecting…'));
+socket.on('connect_error', () => setRoomStatus('Connection failed · retrying…'));
+
+if (navigator.mediaDevices?.getUserMedia) {
+    navigator.mediaDevices.getUserMedia({ video: false, audio: true }).then(async stream => {
+        localStream = stream;
+        setRoomStatus('Voice is ready');
+        for (const peer of Object.values(peers)) attachAudioTracks(peer);
+        await negotiateAllPeers();
+    }).catch(() => {
+        setRoomStatus('Joined · allow microphone access to speak');
+    });
+} else {
+    setRoomStatus('Joined · microphone unavailable');
+}
 
 socket.on('roomUsers', (users) => {
     currentUsers = users;
     renderUserList(users);
-    const count = new Intl.NumberFormat('fa-IR').format(users.length);
-    document.getElementById('memberCount').textContent = count;
-    document.getElementById('membersOnlineCount').textContent = count;
+    const count = new Intl.NumberFormat('en-US').format(users.length);
     document.getElementById('onlineCount').textContent = `${count} online`;
 });
 
@@ -79,25 +96,7 @@ document.getElementById('chatForm').addEventListener('submit', event => {
 socket.on('chatMessage', (data) => {
     const chatBox = document.getElementById('chat-messages');
     const atBottom = chatBox.scrollHeight - chatBox.scrollTop <= chatBox.clientHeight + 80;
-    const div = document.createElement('div');
-
-    if (data.type === 'system') {
-        div.className = 'msg-system';
-        div.innerText = data.text;
-    } else {
-        div.className = 'message';
-        const author = document.createElement('span');
-        author.className = 'msg-header';
-        author.textContent = data.username || data.user || 'User';
-        const text = document.createElement('span');
-        text.textContent = data.text;
-        div.append(author, text);
-    }
-
-    chatBox.appendChild(div);
-    if (atBottom) {
-        chatBox.scrollTop = chatBox.scrollHeight;
-    }
+    document.dispatchEvent(new CustomEvent('kavare:room-message', { detail: { message: data, stickToBottom: atBottom } }));
 });
 
 let isMuted = false;
@@ -152,27 +151,7 @@ function sendStatusUpdate() {
 }
 
 function renderUserList(users) {
-    const usersList = document.getElementById('users');
-    usersList.replaceChildren();
-    users.forEach(u => {
-        const status = userStatuses[u.id] || {};
-        const row = document.createElement('li');
-        row.dataset.id = u.id;
-        const avatar = document.createElement('div');
-        avatar.className = 'avatar';
-        const name = document.createElement('span');
-        name.className = 'user-name';
-        name.textContent = `${u.username}${u.id === socket.id ? ' (you)' : ''}`;
-        row.append(avatar, name);
-        if (status.deafened || status.muted) {
-            const badge = document.createElement('span');
-            badge.className = `user-status ${status.deafened ? 'deafened' : 'muted'}`;
-            badge.title = status.deafened ? 'Audio off' : 'Mic muted';
-            badge.textContent = status.deafened ? '⊘' : '◖';
-            row.appendChild(badge);
-        }
-        usersList.appendChild(row);
-    });
+    document.dispatchEvent(new CustomEvent('kavare:room-users', { detail: users.map(user => ({ ...user, isSelf: user.id === socket.id, status: userStatuses[user.id] || {} })) }));
 }
 
 // Toggle the webcam.
@@ -205,8 +184,6 @@ async function toggleWebcam() {
                 stopWebcam();
             };
 
-            videoContainer.classList.add('active');
-
             socket.emit('webcam-enabled', { userId: socket.id, username: username });
 
         } catch (error) {
@@ -221,12 +198,10 @@ async function toggleWebcam() {
 async function stopWebcam() {
     if (!isWebcamEnabled) return;
 
-    if (localVideoStream) {
-        localVideoStream.getTracks().forEach(track => track.stop());
-        localVideoStream = null;
-    }
-
+    const stream = localVideoStream;
+    localVideoStream = null;
     isWebcamEnabled = false;
+    if (stream) stream.getTracks().forEach(track => track.stop());
     removeVideoTracks();
 
     const btn = document.getElementById('webcamBtn');
@@ -234,39 +209,14 @@ async function stopWebcam() {
     btn.setAttribute('aria-label', 'Camera off');
     btn.classList.remove('active');
 
-    const localVideo = document.getElementById('local-video');
-    if (localVideo) localVideo.remove();
-
-    if (videoGrid.children.length === 0) {
-        videoContainer.classList.remove('active');
-    }
+    document.dispatchEvent(new CustomEvent('kavare:room-video', { detail: { action: 'remove', id: 'local-video' } }));
 
     await negotiateAllPeers();
     socket.emit('webcam-disabled', { userId: socket.id });
 }
 
 function displayLocalVideo() {
-    // Remove the previous video if one exists.
-    const oldVideo = document.getElementById('local-video');
-    if (oldVideo) oldVideo.remove();
-
-    const videoItem = document.createElement('div');
-    videoItem.className = 'video-item local-video';
-    videoItem.id = 'local-video';
-
-    const video = document.createElement('video');
-    video.srcObject = localVideoStream;
-    video.autoplay = true;
-    video.muted = true;
-    video.playsinline = true;
-
-    const username_label = document.createElement('div');
-    username_label.className = 'video-username';
-    username_label.innerText = username + ' (you)';
-
-    videoItem.appendChild(video);
-    videoItem.appendChild(username_label);
-    videoGrid.insertBefore(videoItem, videoGrid.firstChild);
+    document.dispatchEvent(new CustomEvent('kavare:room-video', { detail: { tile: { id: 'local-video', userId: socket.id, mediaType: 'webcam', className: 'local-video', label: `${username} (you)`, stream: localVideoStream, local: true } } }));
 }
 
 function addVideoTracks() {
@@ -296,6 +246,22 @@ async function negotiatePeer(peerId) {
     const peer = peers[peerId];
     if (!peer) return;
     try {
+        if (peer.signalingState !== 'stable') {
+            await new Promise(resolve => {
+                const timeout = setTimeout(finish, 10000);
+                function finish() {
+                    clearTimeout(timeout);
+                    peer.removeEventListener('signalingstatechange', onStateChange);
+                    resolve();
+                }
+                function onStateChange() {
+                    if (peer.signalingState === 'stable' || peer.signalingState === 'closed') finish();
+                }
+                peer.addEventListener('signalingstatechange', onStateChange);
+                onStateChange();
+            });
+        }
+        if (peer.signalingState !== 'stable') return;
         const offer = await peer.createOffer();
         await peer.setLocalDescription(offer);
         socket.emit('offer', { target: peerId, caller: socket.id, sdp: peer.localDescription });
@@ -306,6 +272,14 @@ async function negotiatePeer(peerId) {
 
 async function negotiateAllPeers() {
     await Promise.all(Object.keys(peers).map(negotiatePeer));
+}
+
+function attachAudioTracks(peer) {
+    if (!localStream || !peer || peer.signalingState === 'closed') return;
+    const attachedTracks = new Set(peer.getSenders().map(sender => sender.track?.id).filter(Boolean));
+    localStream.getAudioTracks().forEach(track => {
+        if (!attachedTracks.has(track.id)) peer.addTrack(track, localStream);
+    });
 }
 async function toggleScreenShare() {
     if (!isScreenSharing) {
@@ -331,6 +305,7 @@ async function toggleScreenShare() {
 
             // Show the local stream in the grid.
             displayLocalScreen(screenStream);
+            socket.emit('screen-share-started', { userId: socket.id, username, streamId: screenStream.id });
 
             replaceVideoTracks(screenStream);
             await negotiateAllPeers();
@@ -344,49 +319,22 @@ async function toggleScreenShare() {
     }
 }
 function displayLocalScreen(stream) {
-
-    const old = document.getElementById("local-screen");
-    if (old) old.remove();
-
-    const videoItem = document.createElement("div");
-    videoItem.className = "video-item";
-    videoItem.id = "local-screen";
-    videoItem.dataset.user = socket.id;
-    videoItem.dataset.type = "screen";
-
-    const video = document.createElement("video");
-    video.srcObject = stream;
-    video.autoplay = true;
-    video.muted = true;
-    video.playsinline = true;
-
-    const label = document.createElement("div");
-    label.className = "video-username";
-    label.innerText = username + " (screen share)";
-
-    videoItem.appendChild(video);
-    videoItem.appendChild(label);
-
-    videoGrid.appendChild(videoItem);
-    videoContainer.classList.add("active");
+    document.dispatchEvent(new CustomEvent('kavare:room-video', { detail: { tile: { id: 'local-screen', userId: socket.id, mediaType: 'screen', label: `${username} (screen share)`, stream, local: true } } }));
 }
 
 async function stopScreenShare() {
 
     if (!isScreenSharing) return;
 
-    if (screenStream) {
-        screenStream.getTracks().forEach(t => t.stop());
-        screenStream = null;
-    }
-
-    const item = document.getElementById("local-screen");
-    if (item) item.remove();
+    const stream = screenStream;
+    screenStream = null;
+    isScreenSharing = false;
+    if (stream) stream.getTracks().forEach(track => track.stop());
+    document.dispatchEvent(new CustomEvent('kavare:room-video', { detail: { action: 'remove', id: 'local-screen' } }));
 
     replaceVideoTracks(null);
     await negotiateAllPeers();
-
-    isScreenSharing = false;
+    socket.emit('screen-share-stopped', { userId: socket.id });
 
     const btn = document.getElementById('shareScreenBtn');
     btn.innerText = "Screen share";
@@ -420,42 +368,6 @@ socket.on('user-joined', async (newUserId) => {
     socket.emit('offer', { target: newUserId, caller: socket.id, sdp: peer.localDescription });
 });
 
-function createChatMessageElement(data) {
-    const div = document.createElement('div');
-    div.className = data.type === 'system' ? 'msg-system' : 'message';
-
-    if (data.type === 'system') {
-        div.innerText = data.text;
-    } else {
-        const author = document.createElement('span');
-        author.className = 'msg-header';
-        author.textContent = data.username || data.user || 'User';
-        const text = document.createElement('span');
-        text.textContent = data.text;
-        div.append(author, text);
-    }
-    return div;
-}
-
-function appendChatMessages(messages) {
-    const chatBox = document.getElementById('chat-messages');
-    messages.forEach(data => {
-        const div = createChatMessageElement(data);
-        chatBox.appendChild(div);
-    });
-    chatBox.scrollTop = chatBox.scrollHeight;
-}
-
-function prependChatMessages(messages) {
-    const chatBox = document.getElementById('chat-messages');
-    const previousScrollHeight = chatBox.scrollHeight;
-    messages.forEach(data => {
-        const div = createChatMessageElement(data);
-        chatBox.insertBefore(div, chatBox.firstChild);
-    });
-    chatBox.scrollTop = chatBox.scrollHeight - previousScrollHeight;
-}
-
 function loadOlderChatMessages() {
     if (!hasMoreHistory || isLoadingHistory || !earliestChatCreatedAt) return;
     isLoadingHistory = true;
@@ -464,22 +376,24 @@ function loadOlderChatMessages() {
 
 socket.on('chatHistory', ({ messages, hasMore }) => {
     const chatBox = document.getElementById('chat-messages');
-    chatBox.innerHTML = '';
-    appendChatMessages(messages);
+    document.dispatchEvent(new CustomEvent('kavare:room-history', { detail: { messages } }));
     earliestChatCreatedAt = messages.length ? messages[0].created_at : null;
     hasMoreHistory = hasMore;
     isLoadingHistory = false;
 
-    chatBox.addEventListener('scroll', () => {
-        if (chatBox.scrollTop <= 100 && hasMoreHistory && !isLoadingHistory) {
-            loadOlderChatMessages();
-        }
-    });
+    if (!chatBox.dataset.historyScrollBound) {
+        chatBox.dataset.historyScrollBound = 'true';
+        chatBox.addEventListener('scroll', () => {
+            if (chatBox.scrollTop <= 100 && hasMoreHistory && !isLoadingHistory) {
+                loadOlderChatMessages();
+            }
+        });
+    }
 });
 
 socket.on('chatHistoryPage', ({ messages, hasMore }) => {
     if (messages && messages.length) {
-        prependChatMessages(messages);
+        document.dispatchEvent(new CustomEvent('kavare:room-history-page', { detail: { messages } }));
         earliestChatCreatedAt = messages[0].created_at;
     }
     hasMoreHistory = hasMore;
@@ -515,25 +429,15 @@ socket.on('user-disconnected', (userId) => {
     const audioElement = document.getElementById(`audio-${userId}`);
     if (audioElement) audioElement.remove();
 
-    const videoItems = videoGrid.querySelectorAll(`[data-user="${userId}"]`);
-    videoItems.forEach(item => item.remove());
-
-    if (videoGrid.children.length === 0) {
-        videoContainer.classList.remove('active');
-    }
-
-    if (userId === currentScreenSharerId) {
-        clearScreenShare();
-    }
+    document.dispatchEvent(new CustomEvent('kavare:room-video', { detail: { action: 'remove-user', userId } }));
+    screenSharers.delete(userId);
 });
 
 function createPeerConnection(userId) {
     const peer = new RTCPeerConnection(configuration);
     peers[userId] = peer;
 
-    if(localStream) {
-        localStream.getAudioTracks().forEach(track => peer.addTrack(track, localStream));
-    }
+    attachAudioTracks(peer);
 
     // Add video when enabled.
     if (isWebcamEnabled && localVideoStream) {
@@ -552,7 +456,7 @@ function createPeerConnection(userId) {
 
     peer.ontrack = (event) => {
         if (event.track.kind === 'video') {
-            const isScreenShare = /screen/i.test(event.track.label || '');
+            const isScreenShare = /screen|window|monitor|display/i.test(event.track.label || '');
             displayRemoteVideo(event.streams[0], userId, isScreenShare);
         } else if (event.track.kind === 'audio') {
             let audioElement = document.getElementById(`audio-${userId}`);
@@ -573,58 +477,11 @@ function createPeerConnection(userId) {
 function displayRemoteVideo(stream, userId, isScreenShare) {
     const streamId = stream.id || Math.random().toString(36).slice(2);
     const itemId = `video-${userId}-${streamId}`;
-    let videoItem = document.getElementById(itemId);
-
-    if (!videoItem) {
-        videoItem = document.createElement('div');
-        videoItem.className = `video-item ${isScreenShare ? 'screen-share' : 'webcam'}`;
-        videoItem.id = itemId;
-        videoItem.dataset.user = userId;
-        videoItem.dataset.type = isScreenShare ? 'screen-share' : 'webcam';
-
-        const video = document.createElement('video');
-        video.autoplay = true;
-        video.playsinline = true;
-        video.srcObject = stream;
-
-        const username_label = document.createElement('div');
-        username_label.className = 'video-username';
-        username_label.id = `video-${userId}-${streamId}-name`;
-        username_label.innerText = 'Unknown user';
-
-        videoItem.appendChild(video);
-        videoItem.appendChild(username_label);
-        videoGrid.appendChild(videoItem);
-
-        updateRemoteUsername(userId, itemId, isScreenShare);
-        videoContainer.classList.add('active');
-    } else {
-        const video = videoItem.querySelector('video');
-        if (video) {
-            video.srcObject = stream;
-        }
-    }
+    isScreenShare = isScreenShare || Boolean(screenSharers.get(userId) && screenSharers.get(userId) === stream.id);
+    const member = currentUsers.find(user => user.id === userId);
+    const mediaType = isScreenShare ? 'screen' : 'webcam';
+    document.dispatchEvent(new CustomEvent('kavare:room-video', { detail: { tile: { id: itemId, userId, mediaType, className: isScreenShare ? 'screen-share' : 'webcam', label: `${member?.username || 'Unknown user'}${isScreenShare ? ' (screen share)' : ''}`, stream, local: false } } }));
 }
-
-function updateRemoteUsername(userId, itemId, isScreenShare) {
-    const usersList = document.getElementById('users').children;
-    let usernameLabel = 'Unknown user';
-
-    for (let li of usersList) {
-        if (li.dataset.id === userId) {
-            usernameLabel = li.textContent.replace('(you)', '').trim();
-            break;
-        }
-    }
-
-    const nameLabel = document.getElementById(itemId ? `${itemId}-name` : `video-${userId}-name`);
-    if (nameLabel) {
-        nameLabel.innerText = `${usernameLabel}${isScreenShare ? ' (screen share)' : ''}`;
-    }
-}
-
-let currentScreenSharerId = null;
-
 
 socket.on('webcam-enabled', (data) => {
     if (data.userId === socket.id) return;
@@ -634,12 +491,19 @@ socket.on('webcam-disabled', (data) => {
     removeRemoteVideoItems(data.userId, 'webcam');
 });
 
+socket.on('screen-share-started', data => {
+    if (!data?.userId || data.userId === socket.id) return;
+    screenSharers.set(data.userId, data.streamId || '');
+});
+
+socket.on('screen-share-stopped', data => {
+    if (!data?.userId) return;
+    screenSharers.delete(data.userId);
+    removeRemoteVideoItems(data.userId, 'screen');
+});
+
 function removeRemoteVideoItems(userId, type) {
-    const videoItems = videoGrid.querySelectorAll(`[data-user="${userId}"][data-type="${type}"]`);
-    videoItems.forEach(item => item.remove());
-    if (videoGrid.children.length === 0) {
-        videoContainer.classList.remove('active');
-    }
+    document.dispatchEvent(new CustomEvent('kavare:room-video', { detail: { action: 'remove-user', userId, mediaType: type } }));
 }
 
 fullscreenBtn.addEventListener('click', () => {

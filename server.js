@@ -1,10 +1,15 @@
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
-const fs = require('fs/promises');
 const path = require('path');
 const platformStore = require('./lib/platform-store');
 const { installPlatform, seedDefaultServer } = require('./lib/platform');
+const database = require('./lib/db');
+const legacyRoomMessages = require('./lib/repositories/legacy-room-message-repository');
+const userRepository = require('./lib/repositories/user-repository');
+const socialRepository = require('./lib/repositories/social-repository');
+const directMessageRepository = require('./lib/repositories/direct-message-repository');
+const directMessageMessageRepository = require('./lib/repositories/direct-message-message-repository');
 
 const app = express();
 const server = http.createServer(app);
@@ -15,52 +20,29 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use('/dist', express.static(path.join(__dirname, 'public')));
 app.use('/dist', express.static(path.join(__dirname, 'public', 'dist')));
 
-const DATA_DIR = path.join(__dirname, 'data');
-const MESSAGES_FILE = path.join(DATA_DIR, 'messages.json');
-
 const roomUsers = {};
 const roomStatuses = {};
-let messageStore = [];
-let saveQueue = Promise.resolve();
 
 async function initStorage() {
-    await fs.mkdir(DATA_DIR, { recursive: true });
-
-    try {
-        const raw = await fs.readFile(MESSAGES_FILE, 'utf8');
-        messageStore = JSON.parse(raw);
-
-        if (!Array.isArray(messageStore)) {
-            messageStore = [];
-        }
-    } catch (error) {
-        if (error.code === 'ENOENT') {
-            messageStore = [];
-            await saveMessages();
-        } else {
-            throw error;
-        }
-    }
-
+    await database.migrate();
     await platformStore.load();
+    const legacyState = platformStore.getState();
+    const legacyDmMessages = legacyState.dmMessages;
+    const hasLegacyDmAttachments = Object.values(legacyState.attachments || {}).some(attachment => attachment?.scope === 'dm');
+    const hasLegacyDmReadStates = Object.values(legacyState.readStates || {}).some(readState => Object.keys(readState?.dms || {}).length);
+    if (Object.keys(legacyDmMessages || {}).length || hasLegacyDmAttachments || hasLegacyDmReadStates) {
+        await directMessageMessageRepository.importLegacyAttachments(legacyState.attachments);
+        await directMessageMessageRepository.importLegacyMessages(legacyDmMessages);
+        await directMessageMessageRepository.importLegacyReadStates(legacyState.readStates);
+        platformStore.clearLegacyDirectMessageMessages();
+        platformStore.clearLegacyDirectMessageAttachments();
+        platformStore.clearLegacyDirectMessageReadStates();
+        await platformStore.save();
+    }
+    platformStore.replaceUsersProjection(await userRepository.listIdentityProjection());
+    platformStore.replaceSocialProjection(await socialRepository.loadProjection());
+    platformStore.replaceDirectMessagesProjection(await directMessageRepository.listAll());
     await seedDefaultServer();
-}
-
-function saveMessages() {
-    // Prevent two simultaneous writes from corrupting the JSON file.
-    saveQueue = saveQueue.then(async () => {
-        const tempFile = MESSAGES_FILE + '.tmp';
-        await fs.writeFile(tempFile, JSON.stringify(messageStore, null, 2), 'utf8');
-        await fs.rename(tempFile, MESSAGES_FILE);
-    }).catch(error => {
-        console.error('Error saving messages.json:', error);
-    });
-
-    return saveQueue;
-}
-
-function getRoomMessages(room) {
-    return messageStore.filter(message => message.room === room);
 }
 
 app.get('/', (req, res) => {
@@ -86,6 +68,16 @@ io.on('connection', (socket) => {
         username = String(username || 'User').trim().slice(0, 50);
         room = String(room || 'room1').trim().slice(0, 100);
 
+        const alreadyJoined = socket.room === room && roomUsers[room]?.some(user => user.id === socket.id);
+        if (socket.room && socket.room !== room) {
+            const previousRoom = socket.room;
+            roomUsers[previousRoom] = (roomUsers[previousRoom] || []).filter(user => user.id !== socket.id);
+            if (roomStatuses[previousRoom]) delete roomStatuses[previousRoom][socket.id];
+            socket.leave(previousRoom);
+            io.to(previousRoom).emit('roomUsers', roomUsers[previousRoom]);
+            socket.broadcast.to(previousRoom).emit('user-disconnected', socket.id);
+        }
+
         socket.join(room);
         socket.username = username;
         socket.room = room;
@@ -93,7 +85,7 @@ io.on('connection', (socket) => {
         if (!roomUsers[room]) roomUsers[room] = [];
         if (!roomStatuses[room]) roomStatuses[room] = {};
 
-        roomUsers[room].push({ id: socket.id, username });
+        if (!alreadyJoined) roomUsers[room].push({ id: socket.id, username });
         roomStatuses[room][socket.id] = {
             muted: false,
             deafened: false
@@ -104,39 +96,34 @@ io.on('connection', (socket) => {
             statuses: roomStatuses[room]
         });
 
-        socket.broadcast.to(room).emit('user-joined', socket.id);
+        if (!alreadyJoined) socket.broadcast.to(room).emit('user-joined', socket.id);
 
-        const roomMessages = getRoomMessages(room);
-        const messages = roomMessages.slice(-25);
+        const history = await legacyRoomMessages.listPage(room, { limit: 25 });
 
         socket.emit('chatHistory', {
-            messages,
-            hasMore: roomMessages.length > messages.length
+            messages: history.messages,
+            hasMore: history.hasMore
         });
 
-        io.to(room).emit('chatMessage', {
-            user: 'System',
-            text: `${username} joined the room.`,
-            type: 'system'
-        });
+        if (!alreadyJoined) {
+            io.to(room).emit('chatMessage', {
+                user: 'System',
+                text: `${username} joined the room.`,
+                type: 'system'
+            });
+        }
     });
 
-    socket.on('loadChatHistory', ({ room, beforeCreatedAt, limit = 25 }) => {
+    socket.on('loadChatHistory', async ({ room, beforeCreatedAt, beforeId, limit = 25 } = {}) => {
         if (room !== socket.room) return;
 
         limit = Math.min(Math.max(Number(limit) || 25, 1), 50);
-
-        const roomMessages = getRoomMessages(room);
-
-        const older = roomMessages
-            .filter(message => new Date(message.created_at) < new Date(beforeCreatedAt));
-
-        const messages = older.slice(Math.max(0, older.length - limit));
-
-        socket.emit('chatHistoryPage', {
-            messages,
-            hasMore: older.length > messages.length
-        });
+        try {
+            const page = await legacyRoomMessages.listPage(room, { beforeCreatedAt, beforeId, limit });
+            socket.emit('chatHistoryPage', page);
+        } catch (error) {
+            console.error('Could not load legacy room history:', error.message);
+        }
     });
 
     socket.on('chatMessage', async (msg) => {
@@ -153,15 +140,12 @@ io.on('connection', (socket) => {
             created_at: new Date().toISOString()
         };
 
-        messageStore.push(message);
-
-        // Keep the JSON file from growing forever.
-        // Old messages can still be loaded, but cap the total stored records.
-        if (messageStore.length > 50000) {
-            messageStore = messageStore.slice(-50000);
+        try {
+            await legacyRoomMessages.insert(message);
+        } catch (error) {
+            console.error('Could not persist legacy room message:', error.message);
+            return;
         }
-
-        await saveMessages();
 
         io.to(socket.room).emit('chatMessage', {
             user: socket.username,
@@ -292,7 +276,7 @@ initStorage()
     .then(() => {
         server.listen(PORT, () => {
             console.log(`Server is running on http://localhost:${PORT}`);
-            console.log(`JSON storage: ${MESSAGES_FILE}`);
+            console.log('PostgreSQL storage: connected through DATABASE_URL');
         });
     })
     .catch(error => {

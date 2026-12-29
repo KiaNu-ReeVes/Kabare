@@ -1,6 +1,6 @@
 # KAVARE
 
-A Discord-style community app in Persian-first UI, using the KAVARE visual language: near-black canvas, teal actions, compact desktop navigation, and focused mobile layout.
+An English-language Discord-style community app using the KAVARE visual language: a near-black canvas, teal actions, compact desktop navigation, and a focused mobile layout. Usernames, server names, channel names, and messages support Unicode, including Persian.
 
 ## Run locally
 
@@ -8,6 +8,8 @@ A Discord-style community app in Persian-first UI, using the KAVARE visual langu
 npm install
 npm start
 ```
+
+The server reads `DATABASE_URL` from `.env.local` (or the process environment). Copy `.env.example` to `.env.local` and set the connection string before starting. The startup process applies pending additive SQL migrations and imports the existing `data/platform.json` and `data/messages.json` once when the corresponding PostgreSQL records do not already exist. The original JSON files are kept in place. To apply/check migrations separately, run `npm run db:migrate`.
 
 The browser UI is built with React and Vite. `npm start` builds the client, then starts the Express and Socket.IO server. For frontend work, run `npm start` in one terminal and `npm run dev` in another; Vite serves the React client on port 5173 and proxies API and Socket.IO traffic to port 3002.
 
@@ -45,4 +47,4 @@ Open `http://localhost:3002`. Accounts can be registered from the welcome screen
 - Responsive desktop/mobile layout following the supplied KAVARE palette.
 - Installable progressive web app shell for supported desktop and mobile browsers, with static asset caching and a branded offline screen.
 
-Data is currently stored in JSON files under `data/`. The project is a functional early clone foundation; production scale needs a database, TURN infrastructure, stronger moderation and abuse controls, notifications, and more complete Discord feature parity.
+Application state and legacy room messages are stored in PostgreSQL. Uploaded attachment files remain under `data/uploads/`, with their metadata stored in PostgreSQL. The project is a functional early clone foundation; production scale needs TURN infrastructure, stronger moderation and abuse controls, notifications, and more complete Discord feature parity.

@@ -35,6 +35,13 @@ function setRoomStatus(message) {
     if (roomStatus) roomStatus.textContent = message;
 }
 
+function setControlButton(button, iconName, label) {
+    if (!button) return;
+    button.innerHTML = `<svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#${iconName}"></use></svg><span>${label}</span>`;
+    button.setAttribute('aria-label', label);
+    button.title = label;
+}
+
 socket.on('connect', () => {
     socket.emit('joinRoom', { username, room: roomId });
     setRoomStatus(localStream ? 'Voice is ready' : 'Joined · microphone optional');
@@ -108,8 +115,7 @@ function setMuteState(state, notify = false) {
     isMuted = state;
     localStream.getAudioTracks()[0].enabled = !isMuted;
     const btn = document.getElementById('muteBtn');
-    btn.innerText = isMuted ? "Mic (muted)" : "Mic (on)";
-    btn.setAttribute('aria-label', isMuted ? 'Mic muted' : 'Mic on');
+    setControlButton(btn, isMuted ? 'mic-off' : 'mic', isMuted ? 'Mic muted' : 'Mic on');
     btn.classList.toggle('active', isMuted);
     if (notify) {
         sendStatusUpdate();
@@ -122,8 +128,7 @@ function setDeafenState(state) {
     audios.forEach(audio => audio.muted = isDeafened);
 
     const btn = document.getElementById('deafenBtn');
-    btn.innerText = isDeafened ? "Audio (off)" : "Audio (on)";
-    btn.setAttribute('aria-label', isDeafened ? 'Audio off' : 'Audio on');
+    setControlButton(btn, isDeafened ? 'headphones-off' : 'headphones', isDeafened ? 'Audio off' : 'Audio on');
     btn.classList.toggle('active', isDeafened);
 
     if (isDeafened) {
@@ -176,8 +181,7 @@ async function toggleWebcam() {
             await negotiateAllPeers();
 
             const btn = document.getElementById('webcamBtn');
-            btn.innerText = "Camera (on)";
-            btn.setAttribute('aria-label', 'Camera on');
+            setControlButton(btn, 'video', 'Camera on');
             btn.classList.add('active');
 
             localVideoStream.getVideoTracks()[0].onended = () => {
@@ -205,8 +209,7 @@ async function stopWebcam() {
     removeVideoTracks();
 
     const btn = document.getElementById('webcamBtn');
-    btn.innerText = "Camera (off)";
-    btn.setAttribute('aria-label', 'Camera off');
+    setControlButton(btn, 'video', 'Camera off');
     btn.classList.remove('active');
 
     document.dispatchEvent(new CustomEvent('kavare:room-video', { detail: { action: 'remove', id: 'local-video' } }));
@@ -293,8 +296,7 @@ async function toggleScreenShare() {
             isScreenSharing = true;
 
             const btn = document.getElementById('shareScreenBtn');
-            btn.innerText = "Stop screen sharing";
-            btn.setAttribute('aria-label', 'Stop screen sharing');
+            setControlButton(btn, 'monitor-up', 'Stop screen sharing');
             btn.classList.add('active');
 
             const track = screenStream.getVideoTracks()[0];
@@ -337,8 +339,7 @@ async function stopScreenShare() {
     socket.emit('screen-share-stopped', { userId: socket.id });
 
     const btn = document.getElementById('shareScreenBtn');
-    btn.innerText = "Screen share";
-    btn.setAttribute('aria-label', 'Screen share');
+    setControlButton(btn, 'monitor-up', 'Screen share');
     btn.classList.remove('active');
 }
 
@@ -521,10 +522,6 @@ fullscreenBtn.addEventListener('click', () => {
 });
 
 document.addEventListener('fullscreenchange', () => {
-    if (document.fullscreenElement) {
-        fullscreenBtn.innerText = "⛶";
-    } else {
-        fullscreenBtn.innerText = "⛶";
-    }
+    setControlButton(fullscreenBtn, 'maximize', 'Toggle fullscreen');
 });
     

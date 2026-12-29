@@ -3,7 +3,7 @@
             color-scheme: dark;
             color: #f3f5fc;
             background: #050609;
-            font-family: Inter,Tahoma,sans-serif;
+            font-family: Tahoma,"Segoe UI",Arial,sans-serif;
             font-weight: 400;
             line-height: 1.5;
         }
@@ -350,7 +350,7 @@
         }
 
         /* Full KAVARE workspace */
-        :root { --canvas:#0b0e12; --surface:#11161c; --elevated:#171d24; --border:#242c35; --text:#f3f6f7; --muted:#89949d; --accent:#22ceba; --danger:#ff6b6b; --info:#7898ff; color-scheme:dark; font-family:Inter,Tahoma,sans-serif; color:var(--text); background:var(--canvas); }
+        :root { --canvas:#0b0e12; --surface:#11161c; --elevated:#171d24; --border:#242c35; --text:#f3f6f7; --muted:#89949d; --accent:#22ceba; --danger:#ff6b6b; --info:#7898ff; color-scheme:dark; font-family:Tahoma,"Segoe UI",Arial,sans-serif; color:var(--text); background:var(--canvas); }
         body { height:100vh; display:grid; grid-template-columns:74px 270px minmax(0,1fr); direction:ltr; gap:0; overflow:hidden; background:var(--canvas); }
         .server-rail { display:flex; flex-direction:column; align-items:center; gap:11px; padding:16px 0; background:var(--canvas); border-inline-start:1px solid var(--border); }
         .rail-mark,.rail-button { display:grid; place-items:center; width:46px; height:46px; flex:none; border:0; border-radius:16px; background:var(--elevated); color:var(--accent); font-family:inherit; font-size:19px; font-weight:700; cursor:default; }
@@ -439,7 +439,7 @@
         .msg-system { color:var(--muted); font-size:10px; }
         .chat-input-wrapper { padding:12px clamp(12px,2.4vw,32px) 18px; border:0; }
         .composer { display:flex; align-items:center; gap:9px; padding:6px; border:1px solid var(--border); border-radius:13px; background:var(--elevated); }
-        .composer input { flex:1; min-width:0; height:39px; padding:0 12px; border:0; border-radius:8px; background:transparent; color:var(--text); font:400 12px Inter,Tahoma,sans-serif; outline:0; }
+        .composer input { flex:1; min-width:0; height:39px; padding:0 12px; border:0; border-radius:8px; background:transparent; color:var(--text); font:400 12px Tahoma,"Segoe UI",Arial,sans-serif; outline:0; }
         .composer input:focus { border:0; background:transparent; box-shadow:none; }
         .composer-tool { width:34px;height:34px; display:grid; place-items:center; flex:none; border:0; border-radius:9px; color:var(--muted); background:transparent; font-family:inherit; font-size:17px; }
         .send-button { width:37px;height:34px; display:grid; place-items:center; flex:none; border:0; border-radius:9px; background:var(--accent); color:#0b0e12; font-size:17px; cursor:pointer; }

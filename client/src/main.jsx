@@ -2,6 +2,10 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 
+function Icon({ name, className = '' }) {
+  return <svg className={`ui-icon ${className}`.trim()} aria-hidden="true" focusable="false"><use href={`/icons.svg#${name}`} /></svg>;
+}
+
 const api = async (url, options = {}) => {
   const response = await fetch(url, {
     credentials: 'same-origin',
@@ -63,15 +67,15 @@ function AuthPage() {
   return <div className="shell">
     <header><div className="brand"><div className="mark">K</div><span>KAVARE</span></div><div className="header-note"><span className="live" />A place to talk and play</div></header>
     <main>
-      <section className="copy"><div className="eyebrow">Community, your way</div><h1>Your people.<br /><span>Every day, together.</span></h1><p>Make a comfortable space for your friends. Talk, play, and share the moments that matter.</p><div className="features"><div className="feature"><i>◉</i> Voice and video chat</div><div className="feature"><i>↗</i> Screen sharing</div><div className="feature"><i>✳</i> Always-on chat</div></div></section>
-      <section className="join-card" aria-labelledby="join-title"><div className="card-heading"><div><h2 id="join-title">{registering ? 'Welcome to KAVARE' : 'Welcome back'}</h2><p>{registering ? 'Create an account and find your people.' : 'Sign in to KAVARE and pick up where you left off.'}</p></div><div className="card-icon">✦</div></div>
+      <section className="copy"><div className="eyebrow">Community, your way</div><h1>Your people.<br /><span>Every day, together.</span></h1><p>Make a comfortable space for your friends. Talk, play, and share the moments that matter.</p><div className="features"><div className="feature"><Icon name="headphones" /> Voice and video chat</div><div className="feature"><Icon name="monitor-up" /> Screen sharing</div><div className="feature"><Icon name="message-circle" /> Always-on chat</div></div></section>
+      <section className="join-card" aria-labelledby="join-title"><div className="card-heading"><div><h2 id="join-title">{registering ? 'Welcome to KAVARE' : 'Welcome back'}</h2><p>{registering ? 'Create an account and find your people.' : 'Sign in to KAVARE and pick up where you left off.'}</p></div><div className="card-icon"><Icon name="sparkles" /></div></div>
         <div className="auth-tabs" role="tablist" aria-label="Sign in or create an account"><button type="button" role="tab" aria-selected={!registering} className={`auth-tab ${!registering ? 'active' : ''}`} onClick={() => { setMode('login'); setError(''); }}>Sign in</button><button type="button" role="tab" aria-selected={registering} className={`auth-tab ${registering ? 'active' : ''}`} onClick={() => { setMode('register'); setError(''); }}>Create account</button></div>
         {error && <p className="auth-error visible" role="alert">{error}</p>}
         <form className="auth-form" onSubmit={submit}>
-          {registering && <div><label htmlFor="username">Username</label><div className="input-wrap"><span className="symbol">♙</span><input id="username" value={username} onChange={e => setUsername(e.target.value)} placeholder="e.g. arya" maxLength="32" autoComplete="username" required /></div></div>}
-          <label htmlFor="identifier">{registering ? 'Email' : 'Email or username'}</label><div className="input-wrap"><span className="symbol">✉</span><input id="identifier" value={identifier} onChange={e => setIdentifier(e.target.value)} type={registering ? 'email' : 'text'} placeholder={registering ? 'name@example.com' : 'Email or username'} maxLength="254" autoComplete={registering ? 'email' : 'username'} required /></div>
-          <label htmlFor="password">Password</label><div className="input-wrap"><span className="symbol">⌑</span><input id="password" value={password} onChange={e => setPassword(e.target.value)} type="password" placeholder="At least 8 characters" minLength="8" maxLength="200" autoComplete={registering ? 'new-password' : 'current-password'} required /></div>
-          <button className="join-button" type="submit" disabled={busy}><span>{busy ? 'Please wait…' : registering ? 'Create account' : 'Sign in to KAVARE'}</span><span>→</span></button>
+          {registering && <div><label htmlFor="username">Username</label><div className="input-wrap"><span className="symbol"><Icon name="user" /></span><input id="username" value={username} onChange={e => setUsername(e.target.value)} placeholder="e.g. arya" maxLength="32" autoComplete="username" required /></div></div>}
+          <label htmlFor="identifier">{registering ? 'Email' : 'Email or username'}</label><div className="input-wrap"><span className="symbol"><Icon name="mail" /></span><input id="identifier" value={identifier} onChange={e => setIdentifier(e.target.value)} type={registering ? 'email' : 'text'} placeholder={registering ? 'name@example.com' : 'Email or username'} maxLength="254" autoComplete={registering ? 'email' : 'username'} required /></div>
+          <label htmlFor="password">Password</label><div className="input-wrap"><span className="symbol"><Icon name="lock" /></span><input id="password" value={password} onChange={e => setPassword(e.target.value)} type="password" placeholder="At least 8 characters" minLength="8" maxLength="200" autoComplete={registering ? 'new-password' : 'current-password'} required /></div>
+          <button className="join-button" type="submit" disabled={busy}><span>{busy ? 'Please wait…' : registering ? 'Create account' : 'Sign in to KAVARE'}</span><Icon name="arrow-up-right" /></button>
         </form><p className="auth-alt">Your account is protected with an encrypted password</p>
       </section>
     </main><footer className="bottom"><span>© KAVARE · Make room for the conversation</span><span className="status"><i className="live" /><b>Ready when you are</b></span></footer>
@@ -84,37 +88,37 @@ function AppShell() {
       <a className="brand-mark" href="/app" aria-label="Direct messages and friends" title="Direct messages and friends">K</a>
       <div className="rail-separator" />
       <div id="serverRail" className="server-list" />
-      <button id="addServerButton" className="server-add" type="button" title="Create or join a server">+</button>
-      <button id="userSettingsButton" className="rail-settings" type="button" title="Account settings">⚙</button>
+      <button id="addServerButton" className="server-add" type="button" title="Create or join a server" aria-label="Create or join a server"><Icon name="plus" /></button>
+      <button id="userSettingsButton" className="rail-settings" type="button" title="Account settings" aria-label="Account settings"><Icon name="settings" /></button>
     </nav>
     <aside className="channel-sidebar">
       <header className="workspace-heading">
         <button id="activeServerMenu" className="workspace-select" type="button">
           <span id="activeServerIcon" className="workspace-icon">K</span>
           <span className="workspace-copy"><strong id="activeServerName">Your spaces</strong><small>KAVARE community</small></span>
-          <span className="chevron">⌄</span>
+          <span className="chevron"><Icon name="chevron-down" /></span>
         </button>
       </header>
       <div className="side-scroll">
-        <button id="friendsNav" className="main-nav active" type="button"><span className="nav-icon">♧</span>Friends<span id="friendCount" className="nav-count" /></button>
-        <div id="dmNavCaption" className="nav-caption"><span>Direct messages</span><span className="nav-tools"><button id="createGroupDmButton" type="button" className="tiny-action" title="New group chat">♧</button><button id="addFriendButton" type="button" className="tiny-action" title="Add friend">＋</button></span></div>
+        <button id="friendsNav" className="main-nav active" type="button"><span className="nav-icon"><Icon name="users" /></span>Friends<span id="friendCount" className="nav-count" /></button>
+        <div id="dmNavCaption" className="nav-caption"><span>Direct messages</span><span className="nav-tools"><button id="createGroupDmButton" type="button" className="tiny-action" title="New group chat" aria-label="New group chat"><Icon name="message-square" /></button><button id="addFriendButton" type="button" className="tiny-action" title="Add friend" aria-label="Add friend"><Icon name="user-plus" /></button></span></div>
         <div id="dmList" className="dm-list" />
-        <div id="textChannelsCaption" className="nav-caption channel-caption"><span>Text channels</span><span className="nav-tools"><button id="addTextCategory" className="tiny-action manager-only" type="button" title="Add text category">▤</button><button id="addTextChannel" className="tiny-action manager-only" type="button" title="Add text channel">＋</button></span></div>
+        <div id="textChannelsCaption" className="nav-caption channel-caption"><span>Text channels</span><span className="nav-tools"><button id="addTextCategory" className="tiny-action manager-only" type="button" title="Add text category" aria-label="Add text category"><Icon name="folder-plus" /></button><button id="addTextChannel" className="tiny-action manager-only" type="button" title="Add text channel" aria-label="Add text channel"><Icon name="plus" /></button></span></div>
         <div id="textChannels" className="channel-list" />
-        <div id="voiceChannelsCaption" className="nav-caption"><span>Voice channels</span><span className="nav-tools"><button id="addVoiceCategory" className="tiny-action manager-only" type="button" title="Add voice category">▤</button><button id="addVoiceChannel" className="tiny-action manager-only" type="button" title="Add voice channel">＋</button></span></div>
+        <div id="voiceChannelsCaption" className="nav-caption"><span>Voice channels</span><span className="nav-tools"><button id="addVoiceCategory" className="tiny-action manager-only" type="button" title="Add voice category" aria-label="Add voice category"><Icon name="folder-plus" /></button><button id="addVoiceChannel" className="tiny-action manager-only" type="button" title="Add voice channel" aria-label="Add voice channel"><Icon name="plus" /></button></span></div>
         <div id="voiceChannels" className="channel-list" />
       </div>
       <div className="voice-card" id="voiceCard" hidden>
-        <div className="voice-card-top"><span className="voice-card-icon">◉</span><div className="voice-card-heading"><span id="voiceCardLabel">VOICE CONNECTED</span><strong id="voiceChannelName">Lounge</strong></div><button id="leaveVoice" type="button" title="Disconnect from voice">↗</button></div>
+        <div className="voice-card-top"><span className="voice-card-icon"><Icon name="headphones" /></span><div className="voice-card-heading"><span id="voiceCardLabel">VOICE CONNECTED</span><strong id="voiceChannelName">Lounge</strong></div><button id="leaveVoice" type="button" title="Disconnect from voice" aria-label="Disconnect from voice"><Icon name="arrow-up-right" /></button></div>
         <div id="voiceCardMembers" className="voice-card-members" aria-label="Other people in voice" />
-        <div className="voice-card-controls"><button id="voiceCamera" type="button" title="Turn camera on">▣</button><button id="voiceShare" type="button" title="Share screen">▱</button></div>
+        <div className="voice-card-controls"><button id="voiceCamera" type="button" title="Turn camera on" aria-label="Turn camera on"><Icon name="video" /></button><button id="voiceShare" type="button" title="Share screen" aria-label="Share screen"><Icon name="monitor-up" /></button></div>
       </div>
       <footer id="accountBar" className="account-bar">
         <div id="accountAvatar" className="avatar account-avatar" />
         <div className="account-copy"><strong id="accountName">KAVARE</strong><small id="accountStatus">Online</small></div>
-        <button id="voiceMute" type="button" className="account-menu voice-control" title="Mute microphone" aria-label="Mute microphone">🎙</button>
-        <button id="voiceDeafen" type="button" className="account-menu voice-control" title="Deafen" aria-label="Deafen">◖</button>
-        <button id="accountMenuButton" type="button" className="account-menu" title="Account settings">⚙</button>
+        <button id="voiceMute" type="button" className="account-menu voice-control" title="Mute microphone" aria-label="Mute microphone"><Icon name="mic" /></button>
+        <button id="voiceDeafen" type="button" className="account-menu voice-control" title="Deafen" aria-label="Deafen"><Icon name="headphones" /></button>
+        <button id="accountMenuButton" type="button" className="account-menu" title="Account settings" aria-label="Account settings"><Icon name="settings" /></button>
       </footer>
     </aside>
     <main className="main-view">
@@ -122,13 +126,13 @@ function AppShell() {
         <div className="channel-heading"><span id="channelGlyph" className="channel-glyph">#</span><div><h1 id="viewTitle">Friends</h1><p id="viewSubtitle">Your people are right here.</p></div></div>
         <div className="header-actions">
           <button id="inviteButton" className="subtle-button manager-only" type="button">Invite to server</button>
-          <button id="serverSettingsButton" className="icon-button manager-only" type="button" title="Server settings">⚙</button>
-          <button id="channelNotificationsButton" className="icon-button" type="button" title="Channel notifications" hidden>♩</button>
-          <button id="channelSettingsButton" className="icon-button manager-only" type="button" title="Channel settings">⋯</button>
-          <button id="dmSettingsButton" className="icon-button" type="button" title="Group chat settings" hidden>⋯</button>
+          <button id="serverSettingsButton" className="icon-button manager-only" type="button" title="Server settings" aria-label="Server settings"><Icon name="settings" /></button>
+          <button id="channelNotificationsButton" className="icon-button" type="button" title="Channel notifications" aria-label="Channel notifications" hidden><Icon name="bell" /></button>
+          <button id="channelSettingsButton" className="icon-button manager-only" type="button" title="Channel settings" aria-label="Channel settings"><Icon name="more-horizontal" /></button>
+          <button id="dmSettingsButton" className="icon-button" type="button" title="Group chat settings" aria-label="Group chat settings" hidden><Icon name="more-horizontal" /></button>
           <button id="dmVoiceCall" className="subtle-button" type="button" hidden>Voice call</button>
-          <button id="dmVideoCall" className="icon-button" type="button" title="Video call" hidden>▣</button>
-          <label className="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Search KAVARE" autoComplete="off" /><kbd>Ctrl K</kbd></label>
+          <button id="dmVideoCall" className="icon-button" type="button" title="Video call" aria-label="Video call" hidden><Icon name="video" /></button>
+          <label className="search-box"><Icon name="search" /><input id="searchInput" type="search" placeholder="Search KAVARE" autoComplete="off" /><kbd>Ctrl K</kbd></label>
         </div>
       </header>
       <section id="friendsView" className="friends-view" hidden>
@@ -140,14 +144,14 @@ function AppShell() {
         <div id="videoStage" className="video-stage" hidden><div id="videoGrid" className="video-grid" /></div>
         <div id="messages" className="messages" aria-live="polite" />
         <div id="typingIndicator" className="typing-indicator" hidden />
-        <button id="pinnedWrap" className="pinned-wrap" type="button" hidden><span className="pinned-label">✦ Pinned messages</span><span id="pinnedMessages" className="pinned-messages" /></button>
-        <div id="replyBanner" className="reply-banner" hidden><span id="replyText" /><button id="cancelReply" type="button" aria-label="Cancel reply">×</button></div>
+        <button id="pinnedWrap" className="pinned-wrap" type="button" hidden><span className="pinned-label"><Icon name="pin" /> Pinned messages</span><span id="pinnedMessages" className="pinned-messages" /></button>
+        <div id="replyBanner" className="reply-banner" hidden><span id="replyText" /><button id="cancelReply" type="button" aria-label="Cancel reply"><Icon name="x" /></button></div>
         <form id="messageForm" className="composer">
-          <button id="attachmentButton" className="composer-action" type="button" title="Attach file">＋</button>
+          <button id="attachmentButton" className="composer-action" type="button" title="Attach file" aria-label="Attach file"><Icon name="paperclip" /></button>
           <input id="attachmentInput" type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain,audio/mpeg,audio/ogg,video/mp4" />
           <input id="messageInput" autoComplete="off" maxLength="4000" placeholder="Message… (@username to mention)" aria-label="Message" />
-          <button id="emojiButton" className="composer-action" type="button" title="Add emoji">☺</button>
-          <button className="send-button" type="submit" aria-label="Send message">➤</button>
+          <button id="emojiButton" className="composer-action" type="button" title="Add emoji" aria-label="Add emoji"><Icon name="smile" /></button>
+          <button className="send-button" type="submit" aria-label="Send message"><Icon name="send" /></button>
         </form>
         <div className="chat-footer-line">Made for calm, clear conversation.</div>
       </section>
@@ -157,7 +161,7 @@ function AppShell() {
         <div id="membersList" className="members-list" />
       </aside>
     </main>
-    <dialog id="modal" className="modal"><div className="modal-shell"><button id="modalClose" className="modal-close" type="button" aria-label="Close">×</button><div id="modalContent" /></div></dialog>
+    <dialog id="modal" className="modal"><div className="modal-shell"><button id="modalClose" className="modal-close" type="button" aria-label="Close"><Icon name="x" /></button><div id="modalContent" /></div></dialog>
     <div id="toast" className="toast" role="status" aria-live="polite" />
     <div id="audioContainer" hidden />
   </div>;
@@ -261,30 +265,30 @@ function RoomShell({ roomId, username }) {
   return <>
     <nav className="server-rail" aria-label="Servers">
       <div className="rail-mark" title="KAVARE">K</div><div className="rail-divider" />
-      <div className="rail-button active" title="Current space">✦</div>
-      <div className="rail-button" title="Friends’ messages">♧</div>
-      <div className="rail-divider" /><div className="rail-button rail-add" title="Add a server">+</div>
-      <div className="rail-button" style={{ marginTop: 'auto' }} title="Settings">⚙</div>
+      <div className="rail-button active" title="Current space"><Icon name="sparkles" /></div>
+      <div className="rail-button" title="Friends’ messages"><Icon name="users" /></div>
+      <div className="rail-divider" /><div className="rail-button rail-add" title="Add a server"><Icon name="plus" /></div>
+      <div className="rail-button" style={{ marginTop: 'auto' }} title="Settings"><Icon name="settings" /></div>
     </nav>
     <aside className="sidebar">
-      <div className="room-header"><div className="workspace-switch"><div><h3>KAVARE<small>Friends community</small></h3></div><span className="switch-caret">⌄</span></div></div>
+      <div className="room-header"><div className="workspace-switch"><div><h3>KAVARE<small>Friends community</small></h3></div><span className="switch-caret"><Icon name="chevron-down" /></span></div></div>
       <div className="channel-nav">
-        <div className="nav-row"><span className="nav-glyph">♙</span><span>Friends</span></div>
-        <div className="nav-row"><span className="nav-glyph">⌕</span><span>Discover spaces</span></div>
-        <div className="nav-section"><span>Text channels</span><em>＋</em></div>
+        <div className="nav-row"><span className="nav-glyph"><Icon name="users" /></span><span>Friends</span></div>
+        <div className="nav-row"><span className="nav-glyph"><Icon name="globe" /></span><span>Discover spaces</span></div>
+        <div className="nav-section"><span>Text channels</span><em><Icon name="plus" /></em></div>
         <div className="channel-current"><span className="hash">#</span><span>{roomId}</span></div>
-        <div className="nav-section"><span>Voice channels</span><em>＋</em></div>
-        <div className="channel-current voice-link"><span className="nav-glyph">♫</span><span>Lounge</span></div>
-        <div className="member-heading"><span>Your spaces</span><span>⌄</span></div>
+        <div className="nav-section"><span>Voice channels</span><em><Icon name="plus" /></em></div>
+        <div className="channel-current voice-link"><span className="nav-glyph"><Icon name="headphones" /></span><span>Lounge</span></div>
+        <div className="member-heading"><span>Your spaces</span><Icon name="chevron-down" /></div>
         <div className="voice-connected"><span className="status">● VOICE CONNECTED</span><span className="room">Lounge</span><span className="meta">Mic · Audio · Leave</span></div>
       </div>
       <div className="control-panel">
         <div className="my-info"><div className="avatar" /><span>{username}</span></div>
         <div className="buttons">
-          <button className="btn btn-webcam" id="webcamBtn" aria-label="Camera off" title="Camera" onClick={() => window.toggleWebcam?.()}>Camera</button>
-          <button className="btn btn-share" id="shareScreenBtn" aria-label="Share screen" title="Share screen" onClick={() => window.toggleScreenShare?.()}>Share screen</button>
-          <button className="btn btn-mute" id="muteBtn" aria-label="Mic on" title="Mic" onClick={() => window.toggleMute?.()}>Mic</button>
-          <button className="btn btn-deafen" id="deafenBtn" aria-label="Audio on" title="Audio" onClick={() => window.toggleDeafen?.()}>Audio</button>
+          <button className="btn btn-webcam" id="webcamBtn" aria-label="Camera off" title="Camera" onClick={() => window.toggleWebcam?.()}><Icon name="video" /><span>Camera</span></button>
+          <button className="btn btn-share" id="shareScreenBtn" aria-label="Share screen" title="Share screen" onClick={() => window.toggleScreenShare?.()}><Icon name="monitor-up" /><span>Share screen</span></button>
+          <button className="btn btn-mute" id="muteBtn" aria-label="Mic on" title="Mic" onClick={() => window.toggleMute?.()}><Icon name="mic" /><span>Mic on</span></button>
+          <button className="btn btn-deafen" id="deafenBtn" aria-label="Audio on" title="Audio" onClick={() => window.toggleDeafen?.()}><Icon name="headphones" /><span>Audio on</span></button>
         </div>
       </div>
     </aside>
@@ -295,19 +299,19 @@ function RoomShell({ roomId, username }) {
       </header>
       <div className="room-body">
         <div className="chat-area">
-          <div id="video-container" className={videoTiles.length ? 'active' : ''}><div className="video-grid" id="videoGrid">{videoTiles.map(tile => <RoomVideoTile key={tile.id} tile={tile} />)}</div><button id="fullscreenBtn" title="Toggle fullscreen">⛶</button></div>
+          <div id="video-container" className={videoTiles.length ? 'active' : ''}><div className="video-grid" id="videoGrid">{videoTiles.map(tile => <RoomVideoTile key={tile.id} tile={tile} />)}</div><button id="fullscreenBtn" title="Toggle fullscreen" aria-label="Toggle fullscreen"><Icon name="maximize" /></button></div>
           <div className="chat-messages" id="chat-messages" ref={chatList} aria-live="polite">
             {messages.map((message, index) => message.type === 'system'
               ? <div className="msg-system" key={message.id || `system-${index}`}>{message.text}</div>
               : <div className="message" key={message.id || `message-${index}`}><span className="msg-header">{message.username || message.user || 'User'}</span><span>{message.text}</span></div>)}
           </div>
-          <div className="pinned-card"><strong>✦ Pinned messages</strong><p>No pinned messages yet.</p></div>
-          <div className="chat-input-wrapper"><form className="composer" id="chatForm"><span className="composer-tool" aria-hidden="true">＋</span><input type="text" id="chatInput" className="chat-input" placeholder={`Message #${roomId}`} autoComplete="off" /><span className="composer-tool" aria-hidden="true">☺</span><button className="send-button" type="submit" title="Send message" aria-label="Send message">➤</button></form></div>
+          <div className="pinned-card"><strong><Icon name="pin" /> Pinned messages</strong><p>No pinned messages yet.</p></div>
+          <div className="chat-input-wrapper"><form className="composer" id="chatForm"><span className="composer-tool" aria-hidden="true"><Icon name="plus" /></span><input type="text" id="chatInput" className="chat-input" placeholder={`Message #${roomId}`} autoComplete="off" /><span className="composer-tool" aria-hidden="true"><Icon name="smile" /></span><button className="send-button" type="submit" title="Send message" aria-label="Send message"><Icon name="send" /></button></form></div>
         </div>
         <aside className="members-panel">
           <div className="members-header">Members <span>· <span id="memberCount">{members.length.toLocaleString('en-US')}</span></span></div>
           <div className="member-group-label">Online — <span id="membersOnlineCount">{members.length.toLocaleString('en-US')}</span></div>
-          <ul id="users" className="user-list members-list">{members.map(member => <li data-id={member.id} key={member.id}><div className="avatar" /><span className="user-name">{member.username}{member.isSelf ? ' (you)' : ''}</span>{member.status?.deafened || member.status?.muted ? <span className={`user-status ${member.status.deafened ? 'deafened' : 'muted'}`} title={member.status.deafened ? 'Audio off' : 'Mic muted'}>{member.status.deafened ? '⊘' : '◖'}</span> : null}</li>)}</ul>
+          <ul id="users" className="user-list members-list">{members.map(member => <li data-id={member.id} key={member.id}><div className="avatar" /><span className="user-name">{member.username}{member.isSelf ? ' (you)' : ''}</span>{member.status?.deafened || member.status?.muted ? <span className={`user-status ${member.status.deafened ? 'deafened' : 'muted'}`} title={member.status.deafened ? 'Audio off' : 'Mic muted'}><Icon name={member.status.deafened ? 'headphones-off' : 'mic-off'} /></span> : null}</li>)}</ul>
         </aside>
       </div>
     </main>

@@ -148,7 +148,25 @@ function AppShell() {
       </section>
       <section id="channelView" className="channel-view">
         <div id="dmCallInvite" className="dm-call-invite" hidden><span id="dmCallInviteText">Incoming call</span><button id="acceptDmCall" className="modal-button primary" type="button">Join</button><button id="declineDmCall" className="modal-button danger" type="button">Decline</button></div>
-        <div id="videoStage" className="video-stage" hidden><div id="videoGrid" className="video-grid" /></div>
+        <section id="videoStage" className="video-stage" aria-label="Voice room" hidden>
+          <header className="voice-room-header">
+            <div className="voice-room-heading"><span className="voice-room-live-dot" /><div><h2 id="voiceRoomTitle">Voice channel</h2><p><span id="voiceRoomCount">0 participants</span><span className="voice-room-separator">·</span><span id="voiceRoomStatus">Connected</span></p></div></div>
+            <span className="voice-room-header-channel"><Icon name="headphones" /><span id="voiceRoomHeaderChannel">Voice</span></span>
+          </header>
+          <div className="voice-stage-content">
+            <section id="voicePresentation" className="voice-presentation" aria-label="Screen shares" hidden><div id="voicePresentations" className="voice-presentations" /></section>
+            <div id="videoGrid" className="video-grid" aria-label="Voice participants" />
+          </div>
+          <footer className="voice-control-dock" aria-label="Voice controls">
+            <button id="stageMute" className="voice-dock-control" type="button" title="Mute microphone" aria-label="Mute microphone"><Icon name="mic" /><span>Mute</span></button>
+            <button id="stageDeafen" className="voice-dock-control" type="button" title="Deafen" aria-label="Deafen"><Icon name="headphones" /><span>Deafen</span></button>
+            <span className="voice-dock-divider" />
+            <button id="stageCamera" className="voice-dock-control" type="button" title="Turn camera on" aria-label="Turn camera on"><Icon name="video" /><span>Camera</span></button>
+            <button id="stageShare" className="voice-dock-control" type="button" title="Share screen" aria-label="Share screen"><Icon name="monitor-up" /><span>Share screen</span></button>
+            <button id="stageVoiceSettings" className="voice-dock-control" type="button" title="Voice settings" aria-label="Voice settings"><Icon name="settings" /><span>Settings</span></button>
+            <button id="stageLeave" className="voice-dock-control danger" type="button" title="Leave voice channel" aria-label="Leave voice channel"><Icon name="phone-off" /><span>Leave</span></button>
+          </footer>
+        </section>
         <div id="messages" className="messages" aria-live="polite" />
         <div id="typingIndicator" className="typing-indicator" hidden />
         <button id="pinnedWrap" className="pinned-wrap" type="button" hidden><span className="pinned-label"><Icon name="pin" /> Pinned messages</span><span id="pinnedMessages" className="pinned-messages" /></button>

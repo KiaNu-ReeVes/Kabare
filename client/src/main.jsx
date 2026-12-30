@@ -21,6 +21,21 @@ let socketClientReady;
 function refreshServiceWorker() {
   if (import.meta.env.DEV) return;
   if (!('serviceWorker' in navigator)) return;
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloading = false;
+  const handleUpdate = () => {
+    if (!hadController) return;
+    const stage = document.querySelector('#videoStage');
+    if (stage && !stage.hidden) {
+      window.dispatchEvent(new Event('kavare:update-ready'));
+      return;
+    }
+    if (!reloading) { reloading = true; location.reload(); }
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', handleUpdate);
+  navigator.serviceWorker.addEventListener('message', event => {
+    if (event.data?.type === 'KAVARE_UPDATE_READY') handleUpdate();
+  });
   navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
     .then(registration => registration.update())
     .catch(() => {});
@@ -374,15 +389,21 @@ function App() {
   const isApp = location.pathname === '/app' || location.pathname.startsWith('/invite/');
   const isRoom = location.pathname.startsWith('/room/');
   const [page, setPage] = useState(isApp ? 'loading' : isRoom ? 'room' : 'auth');
+  const [updateReady, setUpdateReady] = useState(false);
   useEffect(() => { refreshServiceWorker(); }, []);
+  useEffect(() => {
+    const showUpdate = () => setUpdateReady(true);
+    window.addEventListener('kavare:update-ready', showUpdate);
+    return () => window.removeEventListener('kavare:update-ready', showUpdate);
+  }, []);
   useEffect(() => {
     if (!isApp) return;
     api('/api/me').then(({ user }) => setPage(user ? 'app' : 'auth')).catch(() => setPage('auth'));
   }, [isApp]);
-  if (page === 'loading') return <div className="react-loading">KAVARE</div>;
-  if (page === 'app') return <MainApp />;
-  if (page === 'room') return <LegacyRoom />;
-  return <AuthPage />;
+  return <>
+    {updateReady && <button className="app-update-banner" type="button" onClick={() => location.reload()}>A new version is ready. Reload to update.</button>}
+    {page === 'loading' ? <div className="react-loading">KAVARE</div> : page === 'app' ? <MainApp /> : page === 'room' ? <LegacyRoom /> : <AuthPage />}
+  </>;
 }
 
 createRoot(document.getElementById('root')).render(<App />);

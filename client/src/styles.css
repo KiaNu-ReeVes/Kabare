@@ -1,3 +1,5 @@
 body.legacy-room-page{overflow:hidden}
 
 .react-loading{min-height:100vh;display:grid;place-items:center;color:var(--accent,#22CEBA);font:700 20px Tahoma,"Segoe UI",Arial,sans-serif;letter-spacing:.12em}
+.app-update-banner{position:fixed;z-index:10000;inset:12px 12px auto auto;max-width:min(420px,calc(100vw - 24px));padding:11px 15px;border:1px solid #80a88d66;border-radius:10px;background:#19251f;color:#e5ebe6;font:inherit;font-size:13px;font-weight:600;line-height:1.4;box-shadow:0 12px 32px #0005;cursor:pointer}
+.app-update-banner:hover{background:#202f26}

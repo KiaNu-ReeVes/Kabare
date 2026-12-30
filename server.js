@@ -2,6 +2,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const path = require('path');
+const fs = require('node:fs/promises');
 const platformStore = require('./lib/platform-store');
 const { installPlatform, seedDefaultServer } = require('./lib/platform');
 const database = require('./lib/db');
@@ -37,12 +38,25 @@ app.use((req, res, next) => {
         pathname === '/app-shell.html' || pathname === '/room-template.html' ||
         pathname === '/manifest.webmanifest' || pathname === '/offline.html' ||
         pathname.startsWith('/room/') || pathname.startsWith('/invite/');
-    if (req.method === 'GET' && mutableAppFile) {
+    const fingerprintedAsset = /^\/dist\/assets\/.+-[\w-]+\.(?:js|css|woff2?|ttf|svg)$/.test(pathname);
+    if (req.method === 'GET' && fingerprintedAsset) {
+        res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    } else if (req.method === 'GET' && mutableAppFile) {
         res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
         res.set('Pragma', 'no-cache');
         res.set('Expires', '0');
     }
     next();
+});
+app.get('/sw.js', async (req, res, next) => {
+    try {
+        const index = await fs.readFile(path.join(__dirname, 'public', 'dist', 'index.html'), 'utf8');
+        const buildId = index.match(/\/dist\/assets\/index-([\w-]+)\.js/)?.[1] || 'development';
+        const worker = await fs.readFile(path.join(__dirname, 'public', 'sw.js'), 'utf8');
+        res.type('application/javascript').send(worker.replaceAll('__KAVARE_BUILD_ID__', buildId));
+    } catch (error) {
+        next(error);
+    }
 });
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders: setStaticCacheHeaders }));
 app.use('/dist', express.static(path.join(__dirname, 'public'), { setHeaders: setStaticCacheHeaders }));

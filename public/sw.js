@@ -1,4 +1,5 @@
-const CACHE_NAME = 'kavare-shell-v4';
+const BUILD_ID = '__KAVARE_BUILD_ID__';
+const CACHE_NAME = `kavare-shell-${BUILD_ID}`;
 const APP_SHELL = ['/app.css', '/design-system.css', '/assets/fonts/geist-latin.woff2', '/assets/fonts/geist-latin-ext.woff2', '/assets/fonts/estedad-light.ttf', '/assets/fonts/estedad-regular.ttf', '/assets/fonts/estedad-bold.ttf', '/landing.css', '/app-shell.html', '/icons.svg', '/manifest.webmanifest', '/icon.svg', '/offline.html'];
 
 self.addEventListener('install', event => {
@@ -6,7 +7,13 @@ self.addEventListener('install', event => {
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('kavare-shell-') && key !== CACHE_NAME).map(key => caches.delete(key)))).then(() => self.clients.claim()));
+  event.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(key => key.startsWith('kavare-shell-') && key !== CACHE_NAME).map(key => caches.delete(key))))
+    .then(() => self.clients.claim())
+    .then(async () => {
+      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      clients.forEach(client => client.postMessage({ type: 'KAVARE_UPDATE_READY', buildId: BUILD_ID }));
+    }));
 });
 
 self.addEventListener('fetch', event => {

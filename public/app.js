@@ -114,6 +114,14 @@
     renderRail(); renderSidebar(); renderAccount(); renderHeader(); renderFriends(); renderMembers();
     const isFriends = state.mode === 'friends';
     $('#friendsView').hidden = !isFriends; $('#channelView').hidden = isFriends; $('#membersPanel').hidden = isFriends || state.mode === 'dm';
+    const voiceRoom = state.mode === 'channel' && state.channel?.type === 'voice';
+    $('#messages').hidden = voiceRoom;
+    $('#typingIndicator').hidden = voiceRoom || $('#typingIndicator').hidden;
+    $('#pinnedWrap').hidden = voiceRoom || $('#pinnedWrap').hidden;
+    $('#replyBanner').hidden = voiceRoom || $('#replyBanner').hidden;
+    $('#messageForm').hidden = voiceRoom;
+    $('.chat-footer-line').hidden = voiceRoom;
+    $('#videoStage').classList.toggle('voice-channel-stage', voiceRoom);
     $('.main-view').classList.toggle('friends-mode', isFriends || state.mode === 'dm');
     if (state.mode === 'channel' && state.channel?.type === 'text') renderMessages();
     if (state.mode === 'channel' && state.channel?.type === 'voice') renderVoiceMembers();
@@ -219,8 +227,35 @@
   }
   function renderVoiceMembers() {
     const members = state.voiceChannel ? state.voiceMembersByChannel.get(state.voiceChannel.id) || [] : [];
-    $('#messages').innerHTML = `<section class="voice-room-roster"><div class="voice-room-heading"><span class="online-dot"></span><div><strong>People in voice</strong><small>${members.length} ${members.length === 1 ? 'person' : 'people'} connected</small></div></div><div class="voice-room-grid">${members.map(member => `<button class="voice-room-person" type="button" data-member="${escapeHtml(member.user.id)}">${avatar(member.user, 'voice-room-avatar')}<span class="voice-room-name">${escapeHtml(displayName(member.user))}${member.user.id === state.me?.id ? ' (you)' : ''}</span><span class="voice-room-controls">${member.muted ? `<i title="Microphone muted">${icon('mic-off')}</i>` : ''}${member.deafened ? `<i title="Deafened">${icon('headphones-off')}</i>` : ''}</span></button>`).join('') || '<div class="voice-room-empty">You are connected. Others will appear here when they join.</div>'}</div><p class="voice-room-hint">Camera and screen sharing are available from the voice panel.</p></section>`;
-    $$('[data-member]', $('#messages')).forEach(button => button.onclick = () => showUserProfile(button.dataset.member));
+    const grid = $('#videoGrid');
+    const activeKeys = new Set(members.map(member => member.socketId || member.user.id));
+    $$('[data-voice-member]', grid).forEach(tile => { if (!activeKeys.has(tile.dataset.voiceMember)) tile.remove(); });
+    members.forEach(member => {
+      const key = member.socketId || member.user.id;
+      let tile = $(`[data-voice-member="${CSS.escape(key)}"]`, grid);
+      if (!tile) {
+        tile = document.createElement('article'); tile.className = 'voice-stage-tile'; tile.dataset.voiceMember = key;
+        tile.innerHTML = `<div class="voice-stage-visual"><div class="voice-stage-avatar">${avatar(member.user, 'voice-stage-face')}</div><video autoplay playsinline hidden></video><span class="voice-stage-speaking" aria-hidden="true"></span></div><div class="voice-stage-meta"><button class="voice-stage-name" type="button" data-voice-profile>${escapeHtml(displayName(member.user))}</button><span class="voice-stage-badges"></span></div>`;
+        grid.appendChild(tile);
+      }
+      tile.dataset.userId = member.user.id;
+      const name = $('.voice-stage-name', tile);
+      name.textContent = `${displayName(member.user)}${member.user.id === state.me?.id ? ' · You' : ''}`;
+      name.onclick = () => showUserProfile(member.user.id);
+      const badges = $('.voice-stage-badges', tile);
+      badges.innerHTML = `${member.muted ? `<span class="voice-stage-badge" title="Microphone muted" aria-label="Microphone muted">${icon('mic-off')}</span>` : ''}${member.deafened ? `<span class="voice-stage-badge" title="Deafened" aria-label="Deafened">${icon('headphones-off')}</span>` : ''}`;
+      const entry = member.user.id === state.me?.id ? { stream: state.screenShareStream || state.localStream } : state.peers.get(member.socketId);
+      const video = $('video', tile); const stream = entry?.stream;
+      const hasVideo = Boolean(stream?.getVideoTracks().some(track => track.readyState === 'live' && track.enabled));
+      if (stream && video.srcObject !== stream) video.srcObject = stream;
+      video.muted = member.user.id === state.me?.id;
+      video.hidden = !hasVideo;
+      tile.classList.toggle('has-video', hasVideo);
+    });
+    const empty = $('.voice-stage-empty', grid);
+    if (!members.length && !empty) grid.innerHTML = '<div class="voice-stage-empty"><span class="voice-stage-empty-icon">◉</span><strong>Waiting for the room to fill</strong><span>People who join this voice channel will appear here.</span></div>';
+    else if (members.length && empty) empty.remove();
+    $('#videoStage').hidden = false;
   }
   function knownUser(userId) {
     return [state.me, ...state.friends, ...state.blockedUsers, ...state.requests.map(item => item.user), ...(state.server?.members || []), ...state.dms.flatMap(dm => [dm.user, ...(dm.users || [])])].find(user => user?.id === userId);
@@ -404,7 +439,7 @@
   function renderPinned() {
     const wrap = $('#pinnedWrap');
     if (!wrap) return;
-    wrap.hidden = state.mode !== 'channel' || !state.pinnedMessages.length;
+    wrap.hidden = state.mode !== 'channel' || state.channel?.type === 'voice' || !state.pinnedMessages.length;
     $('#pinnedMessages').textContent = state.pinnedMessages.length ? `${state.pinnedMessages.length} pinned messages · select to view` : '';
   }
   async function showPinnedMessages() {
@@ -487,9 +522,10 @@
       state.localStream.getAudioTracks().forEach(track => { track.enabled = !state.muted; });
       if (state.channel && state.channel.id !== channel.id) state.socket.emit('leaveChannel', { channelId: state.channel.id });
       if (state.dm) state.socket.emit('leaveDm', { dmId: state.dm.id });
+      state.voiceMembersByChannel.set(channelId, []);
       state.channel = channel; state.dm = null; state.mode = 'channel'; state.messages = [];
       state.callDmId = null; state.voiceChannel = channel; render();
-      $('#messages').innerHTML = '<div class="empty-chat"><strong>Live voice chat</strong>Channel members can join with a microphone, camera, or screen share.</div>';
+      $('#messages').replaceChildren();
       state.socket.emit('joinChannel', { channelId }, async payload => {
         if (payload?.error) { await leaveVoice(); return toast(payload.error, true); }
         const members = [{ socketId: state.socket.id, user: state.me, muted: state.muted, deafened: state.deafened }, ...(payload.voicePeers || [])];
@@ -525,9 +561,13 @@
     return pc;
   }
   function attachRemote(id, user, stream) {
+    const peerEntry = state.peers.get(id); if (peerEntry) peerEntry.stream = stream;
+    if (state.voiceChannel && state.channel?.type === 'voice') renderVoiceMembers();
+    else {
     let tile = $(`[data-peer-video="${CSS.escape(id)}"]`);
     if (!tile) { tile = document.createElement('div'); tile.className = 'video-item'; tile.dataset.peerVideo = id; tile.innerHTML = `<video autoplay playsinline></video><span>${escapeHtml(displayName(user))}</span>`; $('#videoGrid').appendChild(tile); }
     const video = $('video', tile); video.srcObject = stream; video.muted = true; video.hidden = stream.getVideoTracks().length === 0;
+    }
     let audio = $(`[data-peer-audio="${CSS.escape(id)}"]`);
     if (!audio) { audio = document.createElement('audio'); audio.autoplay = true; audio.dataset.peerAudio = id; $('#audioContainer').appendChild(audio); }
     audio.srcObject = stream; audio.muted = state.deafened;
@@ -538,7 +578,7 @@
     if (state.voiceChannel && emit) state.socket.emit('leaveChannel', { channelId: state.voiceChannel.id });
     if (dmId && emit) state.socket.emit('leaveDmCall', { dmId });
     for (const id of [...state.peers.keys()]) removePeer(id);
-    state.localStream?.getTracks().forEach(track => track.stop()); state.localStream = null; state.voiceChannel = null; state.callDmId = null; state.cameraTrack = null; state.screenTrack = null; $('#videoGrid').innerHTML = '';
+    state.localStream?.getTracks().forEach(track => track.stop()); state.localStream = null; state.voiceChannel = null; state.callDmId = null; state.cameraTrack = null; state.screenTrack = null; state.screenShareStream = null; $('#videoGrid').innerHTML = '';
     if (emit && wasOpen && state.channel?.type === 'voice') {
       const returnChannel = currentServer()?.channels.find(item => item.type === 'text');
       state.channel = null; render();
@@ -550,17 +590,18 @@
     try {
       if (state.cameraTrack) { state.cameraTrack.stop(); state.localStream.removeTrack(state.cameraTrack); state.cameraTrack = null; $('[data-local-video]')?.remove(); }
       else { const stream = await navigator.mediaDevices.getUserMedia({ video: true }); state.cameraTrack = stream.getVideoTracks()[0]; state.localStream.addTrack(state.cameraTrack); state.peers.forEach(({ pc }) => pc.addTrack(state.cameraTrack, state.localStream)); addLocalVideo(state.localStream, 'You'); }
+      if (state.voiceChannel) renderVoiceMembers();
       renderSidebar();
     } catch { toast('Camera is unavailable.', true); }
   }
-  function addLocalVideo(stream, name) { let tile = $('[data-local-video]'); if (!tile) { tile = document.createElement('div'); tile.className = 'video-item'; tile.dataset.localVideo = 'true'; tile.innerHTML = `<video autoplay muted playsinline></video><span>${escapeHtml(name)}</span>`; $('#videoGrid').appendChild(tile); } $('video', tile).srcObject = stream; }
+  function addLocalVideo(stream, name) { if (state.voiceChannel && state.channel?.type === 'voice') { renderVoiceMembers(); return; } let tile = $('[data-local-video]'); if (!tile) { tile = document.createElement('div'); tile.className = 'video-item'; tile.dataset.localVideo = 'true'; tile.innerHTML = `<video autoplay muted playsinline></video><span>${escapeHtml(name)}</span>`; $('#videoGrid').appendChild(tile); } $('video', tile).srcObject = stream; }
   async function toggleShare() {
     if (!state.voiceChannel && !state.callDmId) return toast('Join a call first.', true);
     try {
       if (state.screenTrack) { state.screenTrack.stop(); return; }
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true }); state.screenTrack = stream.getVideoTracks()[0]; addLocalVideo(stream, 'Screen share');
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true }); state.screenTrack = stream.getVideoTracks()[0]; state.screenShareStream = stream; addLocalVideo(stream, 'Screen share');
       state.peers.forEach(({ pc }) => { const sender = pc.getSenders().find(item => item.track?.kind === 'video'); if (sender) sender.replaceTrack(state.screenTrack); else pc.addTrack(state.screenTrack, stream); });
-      state.screenTrack.onended = () => { state.screenTrack = null; $('[data-local-video]')?.remove(); renderSidebar(); };
+      state.screenTrack.onended = () => { state.screenTrack = null; state.screenShareStream = null; $('[data-local-video]')?.remove(); if (state.voiceChannel) renderVoiceMembers(); renderSidebar(); };
       renderSidebar();
     } catch { toast('Screen sharing was canceled or is unavailable.', true); }
   }

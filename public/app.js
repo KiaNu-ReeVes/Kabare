@@ -490,7 +490,10 @@
     };
     if (initiator) { const offer = await pc.createOffer(); await pc.setLocalDescription(offer); state.socket.emit('offer', { target: peerId, offer }); }
     pc.onnegotiationneeded = async () => {
-      if (pc.signalingState !== 'stable') return;
+      // The joining peer sends the initial offer. A responder's addTrack calls
+      // also queue negotiationneeded, but must wait for that first offer to
+      // avoid simultaneous offers and an invalid setRemoteDescription state.
+      if (!pc.remoteDescription || pc.signalingState !== 'stable') return;
       try { const offer = await pc.createOffer(); await pc.setLocalDescription(offer); state.socket.emit('offer', { target: peerId, offer }); } catch { /* a concurrent negotiation may already be active */ }
     };
     return pc;
@@ -1038,7 +1041,7 @@
       renderSidebar(); if (state.channel?.type === 'voice') renderVoiceMembers();
     } else renderSidebar();
   });
-  socket.on('offer', async payload => { if (!state.voiceChannel && !state.callDmId) return; try { const pc = await createPeer(payload.caller, false, payload.user); await pc.setRemoteDescription(payload.offer); const answer = await pc.createAnswer(); await pc.setLocalDescription(answer); socket.emit('answer', { target: payload.caller, answer }); } catch (error) { console.error('WebRTC offer negotiation failed:', error?.name || 'Error', error?.message || ''); toast('Call negotiation failed. Check the live connection and TURN settings.', true); } });
+  socket.on('offer', async payload => { if (!state.voiceChannel && !state.callDmId) return; try { const pc = await createPeer(payload.caller, false, payload.user); await pc.setRemoteDescription(payload.offer); const answer = await pc.createAnswer(); await pc.setLocalDescription(answer); socket.emit('answer', { target: payload.caller, answer }); } catch (error) { console.error('WebRTC offer negotiation failed:', error?.name || 'Error', error?.message || ''); toast('Call signaling failed. Leave the call and try again.', true); } });
   socket.on('answer', async payload => { const pc = state.peers.get(payload.caller)?.pc; if (pc) await pc.setRemoteDescription(payload.answer); });
   socket.on('ice-candidate', async (candidate, caller) => { const pc = state.peers.get(caller)?.pc; if (pc && candidate) try { await pc.addIceCandidate(candidate); } catch { /* late candidate */ } });
   (async () => {

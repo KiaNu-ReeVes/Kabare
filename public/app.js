@@ -476,7 +476,7 @@
     } catch (e) { state.voiceChannel = null; render(); toast(e.name === 'NotAllowedError' ? 'Microphone permission was denied.' : e.message === 'Call connection settings are unavailable.' ? e.message : e.name === 'NotFoundError' ? 'Microphone is unavailable.' : e.name === 'TypeError' ? 'Microphone is unavailable. Use a secure HTTPS connection.' : 'Could not prepare voice chat. Check the connection settings and try again.', true); }
   }
   async function createPeer(peerId, initiator, user) {
-    if (state.peers.has(peerId)) return state.peers.get(peerId);
+    if (state.peers.has(peerId)) return state.peers.get(peerId).pc;
     const pc = new RTCPeerConnection({ iceServers: state.iceServers });
     state.peers.set(peerId, { pc, user });
     (state.localStream?.getTracks() || []).forEach(track => pc.addTrack(track, state.localStream));

@@ -390,8 +390,9 @@
         .my-info .avatar { width:31px;height:31px; border-radius:50%; background:#1f514b; }
         .buttons { grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
         .btn { padding:9px 3px; border-radius:9px; font-size:0; line-height:1; }
-        .btn:before { font-size:15px; }
-        #webcamBtn:before { content:'◉'; } #shareScreenBtn:before { content:'▣'; } #muteBtn:before { content:'♬'; } #deafenBtn:before { content:'◖'; }
+        .btn:before { content:none; }
+        .btn .ui-icon { width:17px;height:17px; }
+        .btn span { position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0; }
         .btn.active { color:var(--accent); background:#143a36; }
         .main-panel { min-width:0; min-height:0; height:100vh; display:flex; flex-direction:column; padding:16px; }
         .room-topbar { height:63px; flex:none; padding:0 19px; border:0; border-bottom:1px solid var(--border); border-radius:0; background:var(--surface); }
@@ -428,7 +429,7 @@
         #video-container.active { display:block; }
         #videoGrid:empty { min-height:154px; border:1px dashed var(--border); border-radius:13px; display:grid; grid-template-columns:42px auto; place-content:center; place-items:center start; column-gap:13px; }
         #videoGrid:empty:before { content:'Voice channel is ready'; color:var(--text); font-size:12px; font-weight:600; }
-        #videoGrid:empty:after { content:'♫'; display:grid; place-items:center; width:42px;height:42px; border-radius:50%; color:var(--accent); background:#103633; font-size:20px; }
+        #videoGrid:empty:after { content:none; }
         .video-grid { grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; }
         .video-item { max-width:none; border-radius:13px; border-color:#ffffff12; }
         #fullscreenBtn { top:22px; inset-inline-start:23px; inset-inline-end:auto; background:var(--elevated); padding:7px 10px; border-radius:9px; }

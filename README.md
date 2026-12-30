@@ -13,6 +13,8 @@ The server reads `DATABASE_URL` from `.env.local` (or the process environment). 
 
 The browser UI is built with React and Vite. `npm start` builds the client, then starts the Express and Socket.IO server. For frontend work, run `npm start` in one terminal and `npm run dev` in another; Vite serves the React client on port 5173 and proxies API and Socket.IO traffic to port 3002.
 
+For production voice/video calls, set `RTC_TURN_URLS`, `RTC_TURN_USERNAME`, and `RTC_TURN_CREDENTIAL` in the server environment to the TURN service values. `RTC_TURN_URLS` accepts comma-separated TURN/TURNS URLs. Keep the username and credential out of tracked files. If these values are absent, KAVARE uses STUN only, which cannot connect every pair of networks. After changing them, restart the application process.
+
 Open `http://localhost:3002`. Accounts can be registered from the welcome screen. For multiple-user flows, open the app in another browser profile and register another account.
 
 ## Included in this build

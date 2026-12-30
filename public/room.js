@@ -22,12 +22,13 @@ let isLoadingHistory = false;
 let hasMoreHistory = true;
 let earliestChatCreatedAt = null;
 
-const configuration = {
-    iceServers: [
-        { urls: 'stun:185.221.193.42:3478' },
-        { urls: 'turn:185.221.193.42:3478', username: 'myuser', credential: 'mypassword' }
-    ]
-};
+const configuration = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+const iceConfigurationReady = fetch('/api/rtc-config', { credentials: 'same-origin' })
+    .then(async response => response.ok ? response.json() : null)
+    .then(config => {
+        if (Array.isArray(config?.iceServers) && config.iceServers.length) configuration.iceServers = config.iceServers;
+    })
+    .catch(() => {});
 
 const roomStatus = document.getElementById('roomStatus');
 
@@ -42,7 +43,8 @@ function setControlButton(button, iconName, label) {
     button.title = label;
 }
 
-socket.on('connect', () => {
+socket.on('connect', async () => {
+    await iceConfigurationReady;
     socket.emit('joinRoom', { username, room: roomId });
     setRoomStatus(localStream ? 'Voice is ready' : 'Joined · microphone optional');
 });

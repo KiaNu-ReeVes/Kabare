@@ -20,12 +20,12 @@ export default defineConfig(({ command }) => ({
     port: 5173,
     strictPort: true,
     proxy: {
-      '/api': 'https://kavare.ir',
-      '/socket.io': { target: 'https://kavare.ir', ws: true },
-      '/app-shell.html': 'https://kavare.ir',
-      '/room-template.html': 'https://kavare.ir',
-      '/app.js': 'https://kavare.ir',
-      '/room.js': 'https://kavare.ir'
+      '/api': 'http://localhost:3002',
+      '/socket.io': { target: 'http://localhost:3002', ws: true },
+      '/app-shell.html': 'http://localhost:3002',
+      '/room-template.html': 'http://localhost:3002',
+      '/app.js': 'http://localhost:3002',
+      '/room.js': 'http://localhost:3002'
     }
   }
 }));

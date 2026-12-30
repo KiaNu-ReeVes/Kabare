@@ -6,7 +6,7 @@
   const shell = $('.app-shell');
   const modal = $('#modal');
   const modalContent = $('#modalContent');
-  const state = { me: null, settings: {}, servers: [], friends: [], requests: [], blockedUsers: [], dms: [], server: null, channel: null, dm: null, mode: 'friends', socket: null, messages: [], pinnedMessages: [], history: null, openThreadId: null, thread: null, threadMessages: [], incomingDmCall: null, callDmId: null, friendTab: 'all', collapsedCategories: new Set(), voiceChannel: null, voiceMembersByChannel: new Map(), localStream: null, peers: new Map(), muted: false, deafened: false, cameraTrack: null, screenTrack: null };
+  const state = { me: null, settings: {}, servers: [], friends: [], requests: [], blockedUsers: [], dms: [], server: null, channel: null, dm: null, mode: 'friends', socket: null, messages: [], pinnedMessages: [], history: null, openThreadId: null, thread: null, threadMessages: [], incomingDmCall: null, callDmId: null, friendTab: 'all', collapsedCategories: new Set(), voiceChannel: null, voiceMembersByChannel: new Map(), localStream: null, peers: new Map(), iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], muted: false, deafened: false, cameraTrack: null, screenTrack: null };
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   function renderMessageText(text, mentions = []) {
     let rendered = escapeHtml(text);
@@ -56,6 +56,11 @@
     let data = {}; try { data = await response.json(); } catch { /* empty response */ }
     if (!response.ok) throw new Error(data.error || 'Request failed.');
     return data;
+  }
+  async function loadIceServers() {
+    const config = await api('/api/rtc-config');
+    if (!Array.isArray(config.iceServers) || !config.iceServers.length) throw new Error('Call connection settings are unavailable.');
+    state.iceServers = config.iceServers;
   }
   const json = body => JSON.stringify(body);
   function releaseOpenThread() { if (state.openThreadId) state.socket?.emit('leaveThread', { threadId: state.openThreadId }); state.openThreadId = null; state.thread = null; state.threadMessages = []; }
@@ -426,6 +431,7 @@
     if (state.callDmId === dmId) return toast('You are already in a call.');
     if (state.voiceChannel || state.callDmId) await leaveVoice();
     try {
+      await loadIceServers();
       state.localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: Boolean(video) });
       state.localStream.getAudioTracks().forEach(track => { track.enabled = !state.muted; });
       clearTimeout(state.dmCallInviteTimer); state.voiceChannel = null; state.callDmId = dmId; state.cameraTrack = state.localStream.getVideoTracks()[0] || null; state.screenTrack = null; state.incomingDmCall = null;
@@ -438,7 +444,7 @@
         for (const peer of result.voicePeers || []) await createPeer(peer.socketId, true, peer.user);
       });
       toast(video ? 'Video call started.' : 'Voice call started.');
-    } catch (e) { state.localStream?.getTracks().forEach(track => track.stop()); state.localStream = null; toast(e.name === 'NotAllowedError' ? 'Microphone or camera permission was denied.' : 'Microphone or camera is unavailable.', true); }
+    } catch (e) { state.localStream?.getTracks().forEach(track => track.stop()); state.localStream = null; toast(e.name === 'NotAllowedError' ? 'Microphone or camera permission was denied.' : e.message === 'Call connection settings are unavailable.' ? e.message : e.name === 'NotFoundError' ? 'Microphone or camera is unavailable.' : e.name === 'TypeError' ? 'Microphone or camera is unavailable. Use a secure HTTPS connection.' : 'Could not prepare the call. Check the connection settings and try again.', true); }
   }
   function editMessage(messageId) {
     const message = state.messages.find(item => item.id === messageId); if (!message) return;
@@ -450,6 +456,7 @@
     if (state.voiceChannel?.id === channel.id) return;
     await leaveVoice();
     try {
+      await loadIceServers();
       state.localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       state.localStream.getAudioTracks().forEach(track => { track.enabled = !state.muted; });
       if (state.channel && state.channel.id !== channel.id) state.socket.emit('leaveChannel', { channelId: state.channel.id });
@@ -466,16 +473,21 @@
         for (const peer of payload.voicePeers || []) await createPeer(peer.socketId, true, peer.user);
       });
       toast(`Joined ${channel.name}`);
-    } catch (e) { state.voiceChannel = null; render(); toast(e.name === 'NotAllowedError' ? 'Microphone permission was denied.' : 'Microphone is unavailable.', true); }
+    } catch (e) { state.voiceChannel = null; render(); toast(e.name === 'NotAllowedError' ? 'Microphone permission was denied.' : e.message === 'Call connection settings are unavailable.' ? e.message : e.name === 'NotFoundError' ? 'Microphone is unavailable.' : e.name === 'TypeError' ? 'Microphone is unavailable. Use a secure HTTPS connection.' : 'Could not prepare voice chat. Check the connection settings and try again.', true); }
   }
   async function createPeer(peerId, initiator, user) {
     if (state.peers.has(peerId)) return state.peers.get(peerId);
-    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+    const pc = new RTCPeerConnection({ iceServers: state.iceServers });
     state.peers.set(peerId, { pc, user });
     (state.localStream?.getTracks() || []).forEach(track => pc.addTrack(track, state.localStream));
     pc.onicecandidate = event => { if (event.candidate) state.socket.emit('ice-candidate', { target: peerId, candidate: event.candidate }); };
     pc.ontrack = event => attachRemote(peerId, user, event.streams[0]);
-    pc.onconnectionstatechange = () => { if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) removePeer(peerId); };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'failed') {
+        removePeer(peerId);
+        toast('Could not reach this member. This network may require a TURN server.', true);
+      } else if (['closed', 'disconnected'].includes(pc.connectionState)) removePeer(peerId);
+    };
     if (initiator) { const offer = await pc.createOffer(); await pc.setLocalDescription(offer); state.socket.emit('offer', { target: peerId, offer }); }
     pc.onnegotiationneeded = async () => {
       if (pc.signalingState !== 'stable') return;
@@ -558,7 +570,7 @@
   }
   function manageCategory(categoryId) {
     const category = currentServer()?.channels.find(item => item.id === categoryId && item.type === 'category'); if (!category) return;
-    openModal('Edit category', 'Edit the category name and permissions.', field('Category name', 'name', '', 'text', category.name) + `<div class="modal-actions"><button id="categoryUpButton" class="modal-button" type="button" title="Move up">↑</button><button id="categoryDownButton" class="modal-button" type="button" title="Move down">↓</button><button id="categoryPermissionsButton" class="modal-button" type="button">Permissions</button><button id="deleteCategoryButton" class="modal-button danger" type="button">Delete category</button></div>`, 'Save', async form => { await api(`/api/categories/${category.id}`, { method: 'PATCH', body: json({ name: form.get('name') }) }); await refresh(); toast('Category updated.'); });
+    openModal('Edit category', 'Edit the category name and permissions.', field('Category name', 'name', '', 'text', category.name) + `<div class="modal-actions"><button id="categoryUpButton" class="modal-button" type="button" title="Move up" aria-label="Move up">${icon('arrow-up')}</button><button id="categoryDownButton" class="modal-button" type="button" title="Move down" aria-label="Move down">${icon('arrow-down')}</button><button id="categoryPermissionsButton" class="modal-button" type="button">Permissions</button><button id="deleteCategoryButton" class="modal-button danger" type="button">Delete category</button></div>`, 'Save', async form => { await api(`/api/categories/${category.id}`, { method: 'PATCH', body: json({ name: form.get('name') }) }); await refresh(); toast('Category updated.'); });
     $('#categoryUpButton').onclick = () => reorderServerItem(category, 'up'); $('#categoryDownButton').onclick = () => reorderServerItem(category, 'down');
     $('#categoryPermissionsButton').onclick = () => managePermissions(category);
     $('#deleteCategoryButton').onclick = async () => { if (!confirm(`Delete category “${category.name}”? Its channels will remain.`)) return; try { await api(`/api/categories/${category.id}`, { method: 'DELETE' }); modal.close(); await refresh(); if (state.channel) state.channel = currentServer()?.channels.find(item => item.id === state.channel.id) || state.channel; render(); toast('Category deleted.'); } catch (e) { toast(e.message, true); } };
@@ -620,7 +632,7 @@
     const categorySelect = `<label class="field-label">Category<select class="modal-select" name="categoryId"><option value="">Uncategorized</option>${categories.map(category => `<option value="${escapeHtml(category.id)}" ${channel.categoryId === category.id ? 'selected' : ''}>${escapeHtml(category.name)}</option>`).join('')}</select></label>`;
     const slowModes = [0, 5, 10, 15, 30, 60, 120, 300];
     const slowModeField = channel.type === 'text' ? `<label class="field-label">Slow mode<select class="modal-select" name="slowModeSeconds">${slowModes.map(seconds => `<option value="${seconds}" ${Number(channel.slowModeSeconds) === seconds ? 'selected' : ''}>${seconds ? `${seconds} seconds` : 'Off'}</option>`).join('')}</select></label>` : '';
-    openModal('Channel settings', 'Edit the channel name, topic, category, slow mode, and permissions.', field('Channel name', 'name', '', 'text', channel.name) + categorySelect + `<label class="field-label">Topic<textarea name="topic" class="modal-textarea">${escapeHtml(channel.topic || '')}</textarea></label>` + slowModeField + `<div class="modal-actions"><button id="channelUpButton" class="modal-button" type="button" title="Move up">↑</button><button id="channelDownButton" class="modal-button" type="button" title="Move down">↓</button><button id="channelPermissionsButton" class="modal-button" type="button">Permissions</button><button id="deleteChannelButton" class="modal-button danger" type="button">Delete channel</button></div>`, 'Save changes', async form => { await api(`/api/channels/${channel.id}`, { method: 'PATCH', body: json({ name: form.get('name'), topic: form.get('topic'), categoryId: form.get('categoryId'), slowModeSeconds: channel.type === 'text' ? Number(form.get('slowModeSeconds')) : undefined }) }); await refresh(); if (state.channel?.id === channel.id) state.channel = currentServer()?.channels.find(item => item.id === channel.id) || state.channel; render(); toast('Settings saved.'); });
+    openModal('Channel settings', 'Edit the channel name, topic, category, slow mode, and permissions.', field('Channel name', 'name', '', 'text', channel.name) + categorySelect + `<label class="field-label">Topic<textarea name="topic" class="modal-textarea">${escapeHtml(channel.topic || '')}</textarea></label>` + slowModeField + `<div class="modal-actions"><button id="channelUpButton" class="modal-button" type="button" title="Move up" aria-label="Move up">${icon('arrow-up')}</button><button id="channelDownButton" class="modal-button" type="button" title="Move down" aria-label="Move down">${icon('arrow-down')}</button><button id="channelPermissionsButton" class="modal-button" type="button">Permissions</button><button id="deleteChannelButton" class="modal-button danger" type="button">Delete channel</button></div>`, 'Save changes', async form => { await api(`/api/channels/${channel.id}`, { method: 'PATCH', body: json({ name: form.get('name'), topic: form.get('topic'), categoryId: form.get('categoryId'), slowModeSeconds: channel.type === 'text' ? Number(form.get('slowModeSeconds')) : undefined }) }); await refresh(); if (state.channel?.id === channel.id) state.channel = currentServer()?.channels.find(item => item.id === channel.id) || state.channel; render(); toast('Settings saved.'); });
     $('#channelUpButton').onclick = () => reorderServerItem(channel, 'up'); $('#channelDownButton').onclick = () => reorderServerItem(channel, 'down');
     $('#channelPermissionsButton').onclick = () => managePermissions(channel);
     $('#deleteChannelButton').onclick = async () => { if (!confirm(`Delete channel “${channel.name}”?`)) return; try { await api(`/api/channels/${channel.id}`, { method: 'DELETE' }); modal.close(); state.channel = null; await refresh(); const server = currentServer(); const next = server?.channels.find(item => item.type === 'text'); if (next) await selectChannel(next.id); else { state.mode = 'friends'; render(); } toast('Channel deleted.'); } catch (e) { toast(e.message, true); } };
@@ -1026,7 +1038,7 @@
       renderSidebar(); if (state.channel?.type === 'voice') renderVoiceMembers();
     } else renderSidebar();
   });
-  socket.on('offer', async payload => { if (!state.voiceChannel && !state.callDmId) return; try { const pc = await createPeer(payload.caller, false, payload.user); await pc.setRemoteDescription(payload.offer); const answer = await pc.createAnswer(); await pc.setLocalDescription(answer); socket.emit('answer', { target: payload.caller, answer }); } catch { toast('Could not start the call.', true); } });
+  socket.on('offer', async payload => { if (!state.voiceChannel && !state.callDmId) return; try { const pc = await createPeer(payload.caller, false, payload.user); await pc.setRemoteDescription(payload.offer); const answer = await pc.createAnswer(); await pc.setLocalDescription(answer); socket.emit('answer', { target: payload.caller, answer }); } catch (error) { console.error('WebRTC offer negotiation failed:', error?.name || 'Error', error?.message || ''); toast('Call negotiation failed. Check the live connection and TURN settings.', true); } });
   socket.on('answer', async payload => { const pc = state.peers.get(payload.caller)?.pc; if (pc) await pc.setRemoteDescription(payload.answer); });
   socket.on('ice-candidate', async (candidate, caller) => { const pc = state.peers.get(caller)?.pc; if (pc && candidate) try { await pc.addIceCandidate(candidate); } catch { /* late candidate */ } });
   (async () => {

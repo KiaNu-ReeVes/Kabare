@@ -17,7 +17,7 @@ const io = new Server(server);
 
 app.use(express.json({ limit: '12mb' }));
 const noCacheStaticFiles = new Set([
-    'index.html', 'sw.js', 'app.js', 'room.js', 'app.css', 'landing.css',
+    'index.html', 'sw.js', 'app.js', 'room.js', 'app.css', 'design-system.css', 'landing.css',
     'room.css', 'app-shell.html', 'room-template.html', 'manifest.webmanifest', 'offline.html'
 ]);
 function setStaticCacheHeaders(res, filePath) {
@@ -33,7 +33,7 @@ app.use((req, res, next) => {
     const pathname = req.path;
     const mutableAppFile = pathname === '/' || pathname === '/app' || pathname === '/index.html' ||
         pathname === '/sw.js' || pathname === '/app.js' || pathname === '/room.js' ||
-        pathname === '/app.css' || pathname === '/landing.css' || pathname === '/room.css' ||
+        pathname === '/app.css' || pathname === '/design-system.css' || pathname === '/landing.css' || pathname === '/room.css' ||
         pathname === '/app-shell.html' || pathname === '/room-template.html' ||
         pathname === '/manifest.webmanifest' || pathname === '/offline.html' ||
         pathname.startsWith('/room/') || pathname.startsWith('/invite/');

@@ -1,5 +1,5 @@
-const CACHE_NAME = 'kavare-shell-v3';
-const APP_SHELL = ['/app.css', '/landing.css', '/app-shell.html', '/icons.svg', '/manifest.webmanifest', '/icon.svg', '/offline.html'];
+const CACHE_NAME = 'kavare-shell-v4';
+const APP_SHELL = ['/app.css', '/design-system.css', '/assets/fonts/geist-latin.woff2', '/assets/fonts/geist-latin-ext.woff2', '/assets/fonts/estedad-light.ttf', '/assets/fonts/estedad-regular.ttf', '/assets/fonts/estedad-bold.ttf', '/landing.css', '/app-shell.html', '/icons.svg', '/manifest.webmanifest', '/icon.svg', '/offline.html'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));

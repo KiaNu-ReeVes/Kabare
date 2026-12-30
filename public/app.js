@@ -1,11 +1,12 @@
 (() => {
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(registration => registration.update()).catch(() => {});
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const icon = (name, className = '') => `<svg class="ui-icon${className ? ` ${className}` : ''}" aria-hidden="true" focusable="false"><use href="/icons.svg#${name}"></use></svg>`;
   const shell = $('.app-shell');
   const modal = $('#modal');
   const modalContent = $('#modalContent');
+  const confirmationDialog = $('#confirmationDialog');
+  const confirmationContent = $('#confirmationContent');
   const state = { me: null, settings: {}, servers: [], friends: [], requests: [], blockedUsers: [], dms: [], server: null, channel: null, dm: null, mode: 'friends', socket: null, messages: [], pinnedMessages: [], history: null, openThreadId: null, thread: null, threadMessages: [], incomingDmCall: null, callDmId: null, friendTab: 'all', collapsedCategories: new Set(), voiceChannel: null, voiceMembersByChannel: new Map(), localStream: null, peers: new Map(), iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], muted: false, deafened: false, cameraTrack: null, screenTrack: null };
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   function renderMessageText(text, mentions = []) {
@@ -66,7 +67,8 @@
   function releaseOpenThread() { if (state.openThreadId) state.socket?.emit('leaveThread', { threadId: state.openThreadId }); state.openThreadId = null; state.thread = null; state.threadMessages = []; }
   function openModal(title, description, body, submitLabel = 'Save', onSubmit = null) {
     releaseOpenThread();
-    modal.classList.remove('thread-modal');
+    modal.classList.remove('thread-modal', 'settings-modal', 'standard-dialog', 'form-dialog');
+    modal.classList.add(onSubmit ? 'form-dialog' : 'standard-dialog');
     if (modal.open) modal.close();
     modalContent.innerHTML = `<h2 class="modal-title">${escapeHtml(title)}</h2><p class="modal-description">${escapeHtml(description || '')}</p>${body}<div class="modal-error" hidden></div>${onSubmit ? `<div class="modal-actions"><button class="modal-button primary" type="submit" form="modalForm">${escapeHtml(submitLabel)}</button></div>` : ''}`;
     if (onSubmit) {
@@ -79,6 +81,30 @@
     }
     modal.showModal();
   }
+  function decisionDialog(title, description, { inputLabel = '', initialValue = '', submitLabel = 'Continue', danger = false } = {}) {
+    if (confirmationDialog.open) return Promise.resolve(inputLabel ? null : false);
+    return new Promise(resolve => {
+      let settled = false;
+      const finish = value => {
+        if (settled) return;
+        settled = true;
+        if (confirmationDialog.open) confirmationDialog.close();
+        resolve(value);
+      };
+      confirmationContent.innerHTML = `<h2 id="decisionTitle" class="modal-title">${escapeHtml(title)}</h2><p class="modal-description">${escapeHtml(description)}</p><form id="decisionForm">${inputLabel ? `<label class="field-label">${escapeHtml(inputLabel)}<textarea class="modal-textarea" name="decisionValue" maxlength="4000">${escapeHtml(initialValue)}</textarea></label>` : ''}<div class="modal-actions"><button class="modal-button" type="button" data-decision-cancel>Cancel</button><button class="modal-button primary${danger ? ' danger' : ''}" type="submit">${escapeHtml(submitLabel)}</button></div></form>`;
+      const form = $('#decisionForm', confirmationContent);
+      form.addEventListener('submit', event => { event.preventDefault(); finish(inputLabel ? form.elements.decisionValue.value : true); }, { once: true });
+      $('[data-decision-cancel]', confirmationContent).onclick = () => finish(inputLabel ? null : false);
+      $('#decisionClose').onclick = () => finish(inputLabel ? null : false);
+      confirmationDialog.oncancel = event => { event.preventDefault(); finish(inputLabel ? null : false); };
+      confirmationDialog.onclose = () => { if (!settled) { settled = true; resolve(inputLabel ? null : false); } };
+      confirmationDialog.classList.toggle('danger-dialog', danger);
+      confirmationDialog.showModal();
+      (inputLabel ? $('textarea', form) : $('[data-decision-cancel]', form))?.focus();
+    });
+  }
+  const confirmAction = (description, options = {}) => decisionDialog(options.title || 'Please confirm', description, { ...options, submitLabel: options.submitLabel || 'Continue' });
+  const promptAction = (title, description, initialValue = '') => decisionDialog(title, description, { inputLabel: 'Message', initialValue, submitLabel: 'Save' });
   const field = (label, name, placeholder = '', type = 'text', value = '') => `<label class="field-label">${escapeHtml(label)}<input class="modal-input" name="${escapeHtml(name)}" type="${type}" placeholder="${escapeHtml(placeholder)}" value="${escapeHtml(value)}" required></label>`;
   function currentServer() { return state.servers.find(item => item.id === state.server?.id) || null; }
   function canManagePermission(permission) { const server = currentServer(); return Boolean(server && state.me && (server.ownerId === state.me.id || server.roles.some(role => role.permissions?.includes(permission) && server.memberRoleIds?.includes(role.id)))); }
@@ -225,10 +251,10 @@
     $('#profileAcceptButton')?.addEventListener('click', async () => { try { await api(`/api/friends/${userId}/accept`, { method: 'POST', body: '{}' }); modal.close(); await refresh(); toast('Friend request accepted.'); } catch (e) { toast(e.message, true); } });
     $('#profileBlockButton')?.addEventListener('click', async () => { await blockUser(userId); if (state.blockedUsers.some(item => item.id === userId)) modal.close(); });
     $('#profileUnblockButton')?.addEventListener('click', async () => { try { await api(`/api/blocks/${userId}`, { method: 'DELETE' }); modal.close(); await refresh(); toast('User unblocked.'); } catch (e) { toast(e.message, true); } });
-    $('#transferServerOwnershipButton')?.addEventListener('click', async () => { if (!confirm(`Transfer ownership of “${server.name}” to ${displayName(user)}? The current owner will lose ownership access.`)) return; try { await api(`/api/servers/${server.id}/transfer-ownership`, { method: 'POST', body: json({ memberId: userId }) }); modal.close(); await refresh(); toast(`Server ownership transferred to ${displayName(user)}.`); } catch (e) { toast(e.message, true); } });
+    $('#transferServerOwnershipButton')?.addEventListener('click', async () => { if (!(await confirmAction(`Transfer ownership of “${server.name}” to ${displayName(user)}? The current owner will lose ownership access.`, { title: 'Transfer server ownership', submitLabel: 'Transfer ownership', danger: true }))) return; try { await api(`/api/servers/${server.id}/transfer-ownership`, { method: 'POST', body: json({ memberId: userId }) }); modal.close(); await refresh(); toast(`Server ownership transferred to ${displayName(user)}.`); } catch (e) { toast(e.message, true); } });
     $('#memberRolesButton')?.addEventListener('click', () => manageMemberRoles(userId));
-    $('#kickMemberButton')?.addEventListener('click', async () => { if (!confirm(`Remove ${displayName(user)} from this server?`)) return; try { await api(`/api/servers/${server.id}/members/${userId}`, { method: 'DELETE' }); modal.close(); await refresh(); toast('Member removed from the server.'); } catch (e) { toast(e.message, true); } });
-    $('#banMemberButton')?.addEventListener('click', async () => { const reason = prompt('Enter a reason for the ban (optional):') || ''; if (!confirm(`Ban ${displayName(user)} from this server?`)) return; try { await api(`/api/servers/${server.id}/bans/${userId}`, { method: 'POST', body: json({ reason }) }); modal.close(); await refresh(); toast('Member banned from the server.'); } catch (e) { toast(e.message, true); } });
+    $('#kickMemberButton')?.addEventListener('click', async () => { if (!(await confirmAction(`Remove ${displayName(user)} from this server?`, { title: 'Remove member', submitLabel: 'Remove member', danger: true }))) return; try { await api(`/api/servers/${server.id}/members/${userId}`, { method: 'DELETE' }); modal.close(); await refresh(); toast('Member removed from the server.'); } catch (e) { toast(e.message, true); } });
+    $('#banMemberButton')?.addEventListener('click', async () => { const reason = (await promptAction('Ban reason', 'Add an optional reason. This will be saved with the moderation record.')) || ''; if (!(await confirmAction(`Ban ${displayName(user)} from this server?`, { title: 'Ban member', submitLabel: 'Ban member', danger: true }))) return; try { await api(`/api/servers/${server.id}/bans/${userId}`, { method: 'POST', body: json({ reason }) }); modal.close(); await refresh(); toast('Member banned from the server.'); } catch (e) { toast(e.message, true); } });
   }
   function manageMemberRoles(memberId) {
     const server = currentServer(); const member = server?.members.find(item => item.id === memberId); if (!member) return;
@@ -265,7 +291,7 @@
     $$('[data-remove-friend]').forEach(button => button.onclick = async () => { try { await api(`/api/friends/${button.dataset.removeFriend}`, { method: 'DELETE' }); await refresh(); } catch (e) { toast(e.message, true); } });
     $$('[data-block-user]').forEach(button => button.onclick = () => blockUser(button.dataset.blockUser));
   }
-  async function blockUser(userId) { const user = [...state.friends, ...state.requests.map(request => request.user)].find(item => item.id === userId); if (!confirm(`${user ? displayName(user) : 'This user'} should be blocked? Direct messages and friendship will also end.`)) return; try { await api(`/api/blocks/${userId}`, { method: 'POST', body: '{}' }); await refresh(); state.friendTab = 'blocked'; renderFriends(); toast('User blocked.'); } catch (e) { toast(e.message, true); } }
+  async function blockUser(userId) { const user = [...state.friends, ...state.requests.map(request => request.user)].find(item => item.id === userId); if (!(await confirmAction(`${user ? displayName(user) : 'This user'} should be blocked? Direct messages and friendship will also end.`, { title: 'Block user', submitLabel: 'Block user', danger: true }))) return; try { await api(`/api/blocks/${userId}`, { method: 'POST', body: '{}' }); await refresh(); state.friendTab = 'blocked'; renderFriends(); toast('User blocked.'); } catch (e) { toast(e.message, true); } }
   function attachmentMarkup(attachment) {
     if (!attachment?.id) return '';
     const url = `/api/attachments/${encodeURIComponent(attachment.id)}`;
@@ -293,7 +319,7 @@
     $$('#messages [data-react-picker]').forEach(button => button.onclick = () => openEmojiPicker(async emoji => { try { const url = state.mode === 'dm' ? `/api/dms/${state.dm.id}/messages/${button.dataset.reactPicker}/reactions` : `/api/messages/${button.dataset.reactPicker}/reactions`; await api(url, { method: 'POST', body: json({ emoji }) }); } catch (e) { toast(e.message, true); } }));
     $$('#messages [data-edit]').forEach(button => button.onclick = () => editMessage(button.dataset.edit));
     $$('#messages [data-reply]').forEach(button => button.onclick = () => { const message = state.messages.find(item => item.id === button.dataset.reply); if (!message) return; state.replyTo = message; $('#replyText').textContent = `Replying to ${message.authorName}: ${(message.text || 'attachment').slice(0, 120)}`; $('#replyBanner').hidden = false; $('#messageInput').focus(); });
-    $$('#messages [data-delete]').forEach(button => button.onclick = async () => { if (!confirm('Delete this message?')) return; try { const url = state.mode === 'dm' ? `/api/dms/${state.dm.id}/messages/${button.dataset.delete}` : `/api/messages/${button.dataset.delete}`; await api(url, { method: 'DELETE' }); } catch (e) { toast(e.message, true); } });
+    $$('#messages [data-delete]').forEach(button => button.onclick = async () => { if (!(await confirmAction('This message will be permanently removed from the conversation.', { title: 'Delete message', submitLabel: 'Delete message', danger: true }))) return; try { const url = state.mode === 'dm' ? `/api/dms/${state.dm.id}/messages/${button.dataset.delete}` : `/api/messages/${button.dataset.delete}`; await api(url, { method: 'DELETE' }); } catch (e) { toast(e.message, true); } });
     $$('#messages [data-pin]').forEach(button => button.onclick = async () => { try { await api(`/api/messages/${button.dataset.pin}/pin`, { method: 'POST', body: '{}' }); await loadPinned(); } catch (e) { toast(e.message, true); } });
     $$('#messages [data-thread]').forEach(button => button.onclick = () => openThread(button.dataset.thread));
     renderPinned();
@@ -310,8 +336,8 @@
     $$('[data-thread-react]', list).forEach(button => button.onclick = async () => { try { await api(`/api/threads/${state.openThreadId}/messages/${button.dataset.threadReact}/reactions`, { method: 'POST', body: json({ emoji: button.dataset.emoji }) }); } catch (e) { toast(e.message, true); } });
     $$('[data-thread-react-picker]', list).forEach(button => button.onclick = () => openEmojiPicker(async emoji => { try { await api(`/api/threads/${state.openThreadId}/messages/${button.dataset.threadReactPicker}/reactions`, { method: 'POST', body: json({ emoji }) }); } catch (e) { toast(e.message, true); } }));
     $$('[data-user-profile]', list).forEach(button => button.onclick = () => showUserProfile(button.dataset.userProfile));
-    $$('[data-thread-edit]', list).forEach(button => button.onclick = async () => { const message = state.threadMessages.find(item => item.id === button.dataset.threadEdit); const text = prompt('Edit message:', message?.text || ''); if (text === null) return; try { await api(`/api/threads/${state.openThreadId}/messages/${message.id}`, { method: 'PATCH', body: json({ text }) }); } catch (e) { toast(e.message, true); } });
-    $$('[data-thread-delete]', list).forEach(button => button.onclick = async () => { if (!confirm('Delete this reply?')) return; try { await api(`/api/threads/${state.openThreadId}/messages/${button.dataset.threadDelete}`, { method: 'DELETE' }); } catch (e) { toast(e.message, true); } });
+    $$('[data-thread-edit]', list).forEach(button => button.onclick = async () => { const message = state.threadMessages.find(item => item.id === button.dataset.threadEdit); if (!message) return; const text = await promptAction('Edit reply', 'Update the text of this thread reply.', message.text || ''); if (text === null) return; try { await api(`/api/threads/${state.openThreadId}/messages/${message.id}`, { method: 'PATCH', body: json({ text }) }); } catch (e) { toast(e.message, true); } });
+    $$('[data-thread-delete]', list).forEach(button => button.onclick = async () => { if (!(await confirmAction('This reply will be permanently removed from the thread.', { title: 'Delete reply', submitLabel: 'Delete reply', danger: true }))) return; try { await api(`/api/threads/${state.openThreadId}/messages/${button.dataset.threadDelete}`, { method: 'DELETE' }); } catch (e) { toast(e.message, true); } });
   }
   async function openThread(parentMessageId) {
     const parent = state.messages.find(item => item.id === parentMessageId); if (!parent || !state.channel) return;
@@ -576,7 +602,7 @@
     openModal('Edit category', 'Edit the category name and permissions.', field('Category name', 'name', '', 'text', category.name) + `<div class="modal-actions"><button id="categoryUpButton" class="modal-button" type="button" title="Move up" aria-label="Move up">${icon('arrow-up')}</button><button id="categoryDownButton" class="modal-button" type="button" title="Move down" aria-label="Move down">${icon('arrow-down')}</button><button id="categoryPermissionsButton" class="modal-button" type="button">Permissions</button><button id="deleteCategoryButton" class="modal-button danger" type="button">Delete category</button></div>`, 'Save', async form => { await api(`/api/categories/${category.id}`, { method: 'PATCH', body: json({ name: form.get('name') }) }); await refresh(); toast('Category updated.'); });
     $('#categoryUpButton').onclick = () => reorderServerItem(category, 'up'); $('#categoryDownButton').onclick = () => reorderServerItem(category, 'down');
     $('#categoryPermissionsButton').onclick = () => managePermissions(category);
-    $('#deleteCategoryButton').onclick = async () => { if (!confirm(`Delete category “${category.name}”? Its channels will remain.`)) return; try { await api(`/api/categories/${category.id}`, { method: 'DELETE' }); modal.close(); await refresh(); if (state.channel) state.channel = currentServer()?.channels.find(item => item.id === state.channel.id) || state.channel; render(); toast('Category deleted.'); } catch (e) { toast(e.message, true); } };
+    $('#deleteCategoryButton').onclick = async () => { if (!(await confirmAction(`Delete category “${category.name}”? Its channels will remain.`, { title: 'Delete category', submitLabel: 'Delete category', danger: true }))) return; try { await api(`/api/categories/${category.id}`, { method: 'DELETE' }); modal.close(); await refresh(); if (state.channel) state.channel = currentServer()?.channels.find(item => item.id === state.channel.id) || state.channel; render(); toast('Category deleted.'); } catch (e) { toast(e.message, true); } };
   }
   function managePermissions(target) {
     const server = currentServer(); if (!server) return;
@@ -607,7 +633,7 @@
       const rows = invites.length ? invites.map(invite => `<div class="invite-row"><input class="modal-input invite-link" readonly value="${escapeHtml(invite.url)}"><small>Created by ${escapeHtml(displayName(invite.creator))} · Expires: ${new Date(invite.expiresAt).toLocaleDateString('en-US')}</small><div><button class="modal-button" type="button" data-copy-invite="${escapeHtml(invite.code)}">Copy</button><button class="modal-button danger" type="button" data-revoke-invite="${escapeHtml(invite.code)}">Revoke</button></div></div>`).join('') : '<div class="side-empty">No active invites.</div>';
       openModal('Server invites', 'Invite links last seven days. Copy or revoke active links.', `<div class="invite-list">${rows}</div><div class="modal-actions"><button id="createInviteButton" class="modal-button primary" type="button">Create invite</button></div>`);
       $$('[data-copy-invite]', modalContent).forEach(button => button.onclick = async () => { const invite = invites.find(item => item.code === button.dataset.copyInvite); if (!invite) return; try { await navigator.clipboard.writeText(invite.url); toast('Invite link copied.'); } catch { toast('Could not copy automatically. Select and copy the link.', true); } });
-      $$('[data-revoke-invite]', modalContent).forEach(button => button.onclick = async () => { if (!confirm('Revoke this invite?')) return; try { await api(`/api/invites/${encodeURIComponent(button.dataset.revokeInvite)}`, { method: 'DELETE' }); await showInviteManager(); toast('Invite revoked.'); } catch (e) { toast(e.message, true); } });
+      $$('[data-revoke-invite]', modalContent).forEach(button => button.onclick = async () => { if (!(await confirmAction('Anyone using this invite link will no longer be able to join.', { title: 'Revoke invite', submitLabel: 'Revoke invite', danger: true }))) return; try { await api(`/api/invites/${encodeURIComponent(button.dataset.revokeInvite)}`, { method: 'DELETE' }); await showInviteManager(); toast('Invite revoked.'); } catch (e) { toast(e.message, true); } });
       $('#createInviteButton').onclick = async () => { try { await api(`/api/servers/${serverId}/invites`, { method: 'POST', body: '{}' }); await showInviteManager(); toast('Invite created.'); } catch (e) { toast(e.message, true); } };
     } catch (e) { toast(e.message, true); }
   }
@@ -638,7 +664,7 @@
     openModal('Channel settings', 'Edit the channel name, topic, category, slow mode, and permissions.', field('Channel name', 'name', '', 'text', channel.name) + categorySelect + `<label class="field-label">Topic<textarea name="topic" class="modal-textarea">${escapeHtml(channel.topic || '')}</textarea></label>` + slowModeField + `<div class="modal-actions"><button id="channelUpButton" class="modal-button" type="button" title="Move up" aria-label="Move up">${icon('arrow-up')}</button><button id="channelDownButton" class="modal-button" type="button" title="Move down" aria-label="Move down">${icon('arrow-down')}</button><button id="channelPermissionsButton" class="modal-button" type="button">Permissions</button><button id="deleteChannelButton" class="modal-button danger" type="button">Delete channel</button></div>`, 'Save changes', async form => { await api(`/api/channels/${channel.id}`, { method: 'PATCH', body: json({ name: form.get('name'), topic: form.get('topic'), categoryId: form.get('categoryId'), slowModeSeconds: channel.type === 'text' ? Number(form.get('slowModeSeconds')) : undefined }) }); await refresh(); if (state.channel?.id === channel.id) state.channel = currentServer()?.channels.find(item => item.id === channel.id) || state.channel; render(); toast('Settings saved.'); });
     $('#channelUpButton').onclick = () => reorderServerItem(channel, 'up'); $('#channelDownButton').onclick = () => reorderServerItem(channel, 'down');
     $('#channelPermissionsButton').onclick = () => managePermissions(channel);
-    $('#deleteChannelButton').onclick = async () => { if (!confirm(`Delete channel “${channel.name}”?`)) return; try { await api(`/api/channels/${channel.id}`, { method: 'DELETE' }); modal.close(); state.channel = null; await refresh(); const server = currentServer(); const next = server?.channels.find(item => item.type === 'text'); if (next) await selectChannel(next.id); else { state.mode = 'friends'; render(); } toast('Channel deleted.'); } catch (e) { toast(e.message, true); } };
+    $('#deleteChannelButton').onclick = async () => { if (!(await confirmAction(`Delete channel “${channel.name}”?`, { title: 'Delete channel', submitLabel: 'Delete channel', danger: true }))) return; try { await api(`/api/channels/${channel.id}`, { method: 'DELETE' }); modal.close(); state.channel = null; await refresh(); const server = currentServer(); const next = server?.channels.find(item => item.type === 'text'); if (next) await selectChannel(next.id); else { state.mode = 'friends'; render(); } toast('Channel deleted.'); } catch (e) { toast(e.message, true); } };
   };
   $('#channelNotificationsButton').onclick = () => {
     const channel = state.channel; if (!channel || channel.type !== 'text') return;
@@ -674,7 +700,7 @@
       if (!candidates.length) return toast('No other friends to add.', true);
       openModal('Add to group', 'Add a friend to this conversation.', `<div class="role-list">${candidates.map(user => `<label class="role-item"><input type="radio" name="userId" value="${escapeHtml(user.id)}" required>${avatar(user)}<strong>${escapeHtml(displayName(user))}</strong></label>`).join('')}</div>`, 'Add', async form => { await api(`/api/dms/${dm.id}/members`, { method: 'POST', body: json({ userId: form.get('userId') }) }); await refresh(); toast('Member added to the group.'); });
     };
-    $('#leaveDmButton').onclick = async () => { if (!confirm('Leave this group chat?')) return; try { await api(`/api/dms/${dm.id}/leave`, { method: 'POST', body: '{}' }); state.socket.emit('leaveDm', { dmId: dm.id }); modal.close(); state.dm = null; state.mode = 'friends'; await refresh(); render(); } catch (e) { toast(e.message, true); } };
+    $('#leaveDmButton').onclick = async () => { if (!(await confirmAction('You will stop receiving messages from this group until someone adds you again.', { title: 'Leave group chat', submitLabel: 'Leave group', danger: true }))) return; try { await api(`/api/dms/${dm.id}/leave`, { method: 'POST', body: '{}' }); state.socket.emit('leaveDm', { dmId: dm.id }); modal.close(); state.dm = null; state.mode = 'friends'; await refresh(); render(); } catch (e) { toast(e.message, true); } };
   };
   $('#activeServerMenu').onclick = () => {
     if (!state.server) return;
@@ -687,8 +713,8 @@
     $('#auditLogButton')?.addEventListener('click', () => showAuditLog(state.server.id));
     $('#roleManageButton')?.addEventListener('click', () => roleModal());
     $('#manageBansButton')?.addEventListener('click', () => bansModal());
-    $('#deleteServerButton')?.addEventListener('click', async () => { if (!confirm('Delete this server and all its content?')) return; try { await api(`/api/servers/${state.server.id}`, { method: 'DELETE' }); modal.close(); state.server = null; await refresh(); state.mode = 'friends'; render(); } catch (e) { toast(e.message, true); } });
-    $('#leaveServerButton')?.addEventListener('click', async () => { if (!confirm(`Leave “${state.server.name}”?`)) return; try { const serverId = state.server.id; await api(`/api/servers/${serverId}/leave`, { method: 'POST', body: '{}' }); modal.close(); state.server = null; state.channel = null; await refresh(); state.mode = state.servers.length ? 'channel' : 'friends'; if (state.servers[0]) await selectServer(state.servers[0].id); else render(); toast('You left the server.'); } catch (e) { toast(e.message, true); } });
+    $('#deleteServerButton')?.addEventListener('click', async () => { if (!(await confirmAction('This server and all of its channels, messages, and members will be removed.', { title: 'Delete server', submitLabel: 'Delete server', danger: true }))) return; try { await api(`/api/servers/${state.server.id}`, { method: 'DELETE' }); modal.close(); state.server = null; await refresh(); state.mode = 'friends'; render(); } catch (e) { toast(e.message, true); } });
+    $('#leaveServerButton')?.addEventListener('click', async () => { if (!(await confirmAction(`Leave “${state.server.name}”?`, { title: 'Leave server', submitLabel: 'Leave server', danger: true }))) return; try { const serverId = state.server.id; await api(`/api/servers/${serverId}/leave`, { method: 'POST', body: '{}' }); modal.close(); state.server = null; state.channel = null; await refresh(); state.mode = state.servers.length ? 'channel' : 'friends'; if (state.servers[0]) await selectServer(state.servers[0].id); else render(); toast('You left the server.'); } catch (e) { toast(e.message, true); } });
   };
   async function showAuditLog(serverId) {
     try {
@@ -716,7 +742,7 @@
       $('#createServerEvent')?.addEventListener('click', () => serverEventForm(serverId));
       $$('[data-event-rsvp]', modalContent).forEach(button => button.onclick = async () => { const event = events.find(item => item.id === button.dataset.eventRsvp); if (!event) return; try { await api(`/api/events/${event.id}/rsvp`, { method: 'POST', body: json({ attending: !event.attending }) }); await showServerEvents(serverId); } catch (e) { toast(e.message, true); } });
       $$('[data-event-edit]', modalContent).forEach(button => button.onclick = () => { const event = events.find(item => item.id === button.dataset.eventEdit); if (event) serverEventForm(serverId, event); });
-      $$('[data-event-delete]', modalContent).forEach(button => button.onclick = async () => { const event = events.find(item => item.id === button.dataset.eventDelete); if (!event || !confirm(`Delete event “${event.name}”?`)) return; try { await api(`/api/events/${event.id}`, { method: 'DELETE' }); await showServerEvents(serverId); } catch (e) { toast(e.message, true); } });
+      $$('[data-event-delete]', modalContent).forEach(button => button.onclick = async () => { const event = events.find(item => item.id === button.dataset.eventDelete); if (!event || !(await confirmAction(`Delete event “${event.name}”?`, { title: 'Delete event', submitLabel: 'Delete event', danger: true }))) return; try { await api(`/api/events/${event.id}`, { method: 'DELETE' }); await showServerEvents(serverId); } catch (e) { toast(e.message, true); } });
     } catch (e) { toast(e.message, true); }
   }
   function serverEventForm(serverId, event = null) {
@@ -746,7 +772,7 @@
     openModal('Manage roles', 'Manage this server’s roles and permissions.', `<div class="role-list">${rows}</div><div class="modal-actions"><button id="createRoleButton" class="modal-button primary" type="button">Create role</button></div>`);
     $('#createRoleButton').onclick = () => roleForm();
     $$('[data-edit-role]', modalContent).forEach(button => button.onclick = () => roleForm(server.roles.find(role => role.id === button.dataset.editRole)));
-    $$('[data-delete-role]', modalContent).forEach(button => button.onclick = async () => { const role = server.roles.find(item => item.id === button.dataset.deleteRole); if (!role || !confirm(`Delete role “${role.name}”?`)) return; try { await api(`/api/servers/${server.id}/roles/${role.id}`, { method: 'DELETE' }); await refresh(); roleModal(); toast('Role deleted.'); } catch (e) { toast(e.message, true); } });
+    $$('[data-delete-role]', modalContent).forEach(button => button.onclick = async () => { const role = server.roles.find(item => item.id === button.dataset.deleteRole); if (!role || !(await confirmAction(`Delete role “${role.name}”?`, { title: 'Delete role', submitLabel: 'Delete role', danger: true }))) return; try { await api(`/api/servers/${server.id}/roles/${role.id}`, { method: 'DELETE' }); await refresh(); roleModal(); toast('Role deleted.'); } catch (e) { toast(e.message, true); } });
   }
   function roleForm(role = null) {
     const permissions = ['manageChannels', 'manageRoles', 'manageMessages', 'manageMembers', 'invite'];
@@ -791,13 +817,19 @@
   function openAccountSettings() {
     const prefs = state.settings.notifications || {};
     const notificationOptions = `<div class="notification-settings"><strong>Notifications</strong><label><input type="checkbox" name="mentionToasts" ${prefs.mentionToasts === false ? '' : 'checked'}> In-app mention notifications</label><label><input type="checkbox" name="callToasts" ${prefs.callToasts === false ? '' : 'checked'}> Incoming call notifications</label><label><input type="checkbox" name="desktopNotifications" ${prefs.desktopNotifications ? 'checked' : ''}> Desktop notifications for mentions and calls</label><small>Desktop notifications require browser permission.</small></div>`;
-    openModal('Account', 'Manage your profile, status, and notifications.', field('Display name', 'displayName', '', 'text', displayName(state.me)) + `<label class="field-label">Profile picture<input class="modal-input avatar-file-input" name="avatarFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></label><small class="avatar-file-note">PNG, JPEG, GIF, or WebP · up to 2 MB</small><label class="field-label">About me<textarea class="modal-textarea" name="about">${escapeHtml(state.me.about || '')}</textarea></label><label class="field-label">Status<select name="status" class="modal-select"><option value="online">Online</option><option value="idle">Idle</option><option value="dnd">Do not disturb</option><option value="invisible">Invisible</option></select></label>${notificationOptions}<div class="modal-actions"><button id="logoutButton" type="button" class="modal-button danger">Sign out</button></div>`, 'Save', async form => {
+    const accountSettings = `<div class="settings-layout"><nav class="settings-nav" aria-label="Account settings sections"><a href="#settings-profile" aria-current="location">Profile</a><a href="#settings-preferences">Preferences</a></nav><div class="settings-main"><section id="settings-profile" class="settings-section"><h3>Profile</h3><p>Choose how people see you across KAVARE.</p>${field('Display name', 'displayName', '', 'text', displayName(state.me))}<label class="field-label">Profile picture<input class="modal-input avatar-file-input" name="avatarFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></label><small class="avatar-file-note">PNG, JPEG, GIF, or WebP · up to 2 MB</small><label class="field-label">About me<textarea class="modal-textarea" name="about">${escapeHtml(state.me.about || '')}</textarea></label><label class="field-label">Status<select name="status" class="modal-select"><option value="online">Online</option><option value="idle">Idle</option><option value="dnd">Do not disturb</option><option value="invisible">Invisible</option></select></label><div class="modal-actions"><button id="logoutButton" type="button" class="modal-button danger">Sign out</button></div></section><section id="settings-preferences" class="settings-section"><h3>Preferences</h3><p>Control the notifications you receive.</p>${notificationOptions}</section></div></div>`;
+    openModal('Account settings', 'Manage your profile, presence, and notifications.', accountSettings, 'Save', async form => {
       let desktopNotifications = form.get('desktopNotifications') === 'on';
       if (desktopNotifications && typeof Notification !== 'undefined' && Notification.permission !== 'granted') desktopNotifications = await Notification.requestPermission() === 'granted';
       if (desktopNotifications && typeof Notification === 'undefined') desktopNotifications = false;
       await api('/api/me', { method: 'PATCH', body: json({ displayName: form.get('displayName'), about: form.get('about'), status: form.get('status'), settings: { notifications: { mentionToasts: form.get('mentionToasts') === 'on', callToasts: form.get('callToasts') === 'on', desktopNotifications } } }) });
       await refresh(); toast(desktopNotifications || !form.get('desktopNotifications') ? 'Account settings saved.' : 'Settings saved, but desktop notification permission is off.');
     });
+    modal.classList.add('settings-modal');
+    $$('.settings-nav a', modalContent).forEach(link => link.addEventListener('click', () => {
+      $$('.settings-nav a', modalContent).forEach(item => item.removeAttribute('aria-current'));
+      link.setAttribute('aria-current', 'location');
+    }));
     const status = $('select[name=status]', modalContent); if (status) status.value = state.me.availability || state.me.status || 'online';
     $('input[name=avatarFile]', modalContent).onchange = event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) openAvatarCropper(file); };
     $('#logoutButton').onclick = async () => { await api('/api/auth/logout', { method: 'POST', body: '{}' }); location.href = '/'; };

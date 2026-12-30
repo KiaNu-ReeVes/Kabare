@@ -19,6 +19,7 @@ const api = async (url, options = {}) => {
 
 let socketClientReady;
 function refreshServiceWorker() {
+  if (import.meta.env.DEV) return;
   if (!('serviceWorker' in navigator)) return;
   navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
     .then(registration => registration.update())
@@ -168,6 +169,7 @@ function AppShell() {
       </aside>
     </main>
     <dialog id="modal" className="modal"><div className="modal-shell"><button id="modalClose" className="modal-close" type="button" aria-label="Close"><Icon name="x" /></button><div id="modalContent" /></div></dialog>
+    <dialog id="confirmationDialog" className="modal standard-dialog" aria-labelledby="decisionTitle"><div className="modal-shell"><button id="decisionClose" className="modal-close" type="button" aria-label="Close"><Icon name="x" /></button><div id="confirmationContent" /></div></dialog>
     <div id="toast" className="toast" role="status" aria-live="polite" />
     <div id="audioContainer" hidden />
   </div>;
@@ -335,6 +337,8 @@ function LegacyRoom() {
     document.body.classList.add('legacy-room-page');
     const stylesheet = document.createElement('link');
     stylesheet.rel = 'stylesheet'; stylesheet.href = '/room.css'; document.head.appendChild(stylesheet);
+    const designStylesheet = document.createElement('link');
+    designStylesheet.rel = 'stylesheet'; designStylesheet.href = '/design-system.css'; document.head.appendChild(designStylesheet);
     let active = true;
     let script;
     (async () => {
@@ -343,7 +347,7 @@ function LegacyRoom() {
       script = document.createElement('script');
       script.src = `/room.js?v=${Date.now()}`; script.async = true; document.body.appendChild(script);
     })().catch(err => { if (active) setError(err.message); });
-    return () => { active = false; script?.remove(); document.body.classList.remove('legacy-room-page'); delete document.body.dataset.roomId; delete document.body.dataset.username; stylesheet.remove(); };
+    return () => { active = false; script?.remove(); document.body.classList.remove('legacy-room-page'); delete document.body.dataset.roomId; delete document.body.dataset.username; stylesheet.remove(); designStylesheet.remove(); };
   }, [roomId, username]);
   return <><RoomShell roomId={roomId} username={username} />{error && <div className="toast show error" role="alert">{error}</div>}</>;
 }

@@ -20,6 +20,7 @@ export default defineConfig(({ command }) => ({
     port: 5173,
     strictPort: true,
     allowedHosts: ['.kavare.ir'],
+    headers: { 'Cache-Control': 'no-store' },
     proxy: {
       '/api': 'http://localhost:3002',
       '/socket.io': { target: 'http://localhost:3002', ws: true },

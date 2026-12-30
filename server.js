@@ -16,9 +16,37 @@ const server = http.createServer(app);
 const io = new Server(server);
 
 app.use(express.json({ limit: '12mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
-app.use('/dist', express.static(path.join(__dirname, 'public')));
-app.use('/dist', express.static(path.join(__dirname, 'public', 'dist')));
+const noCacheStaticFiles = new Set([
+    'index.html', 'sw.js', 'app.js', 'room.js', 'app.css', 'landing.css',
+    'room.css', 'app-shell.html', 'room-template.html', 'manifest.webmanifest', 'offline.html'
+]);
+function setStaticCacheHeaders(res, filePath) {
+    if (!noCacheStaticFiles.has(path.basename(filePath))) return;
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
+}
+// HTML entry points, the service worker, and fixed-name bootstrap files must
+// be revalidated on every deployment. Vite's generated assets remain safely
+// cacheable because their filenames contain content hashes.
+app.use((req, res, next) => {
+    const pathname = req.path;
+    const mutableAppFile = pathname === '/' || pathname === '/app' || pathname === '/index.html' ||
+        pathname === '/sw.js' || pathname === '/app.js' || pathname === '/room.js' ||
+        pathname === '/app.css' || pathname === '/landing.css' || pathname === '/room.css' ||
+        pathname === '/app-shell.html' || pathname === '/room-template.html' ||
+        pathname === '/manifest.webmanifest' || pathname === '/offline.html' ||
+        pathname.startsWith('/room/') || pathname.startsWith('/invite/');
+    if (req.method === 'GET' && mutableAppFile) {
+        res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+        res.set('Pragma', 'no-cache');
+        res.set('Expires', '0');
+    }
+    next();
+});
+app.use(express.static(path.join(__dirname, 'public'), { setHeaders: setStaticCacheHeaders }));
+app.use('/dist', express.static(path.join(__dirname, 'public'), { setHeaders: setStaticCacheHeaders }));
+app.use('/dist', express.static(path.join(__dirname, 'public', 'dist'), { setHeaders: setStaticCacheHeaders }));
 
 const roomUsers = {};
 const roomStatuses = {};

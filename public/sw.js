@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kavare-shell-v2';
+const CACHE_NAME = 'kavare-shell-v3';
 const APP_SHELL = ['/app.css', '/landing.css', '/app-shell.html', '/icons.svg', '/manifest.webmanifest', '/icon.svg', '/offline.html'];
 
 self.addEventListener('install', event => {

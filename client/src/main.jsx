@@ -18,6 +18,13 @@ const api = async (url, options = {}) => {
 };
 
 let socketClientReady;
+function refreshServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+    .then(registration => registration.update())
+    .catch(() => {});
+}
+
 function loadSocketClient() {
   if (window.io) return Promise.resolve();
   if (!socketClientReady) socketClientReady = new Promise((resolve, reject) => {
@@ -60,7 +67,6 @@ function AuthPage() {
     stylesheet.rel = 'stylesheet';
     stylesheet.href = '/landing.css';
     document.head.appendChild(stylesheet);
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
     return () => stylesheet.remove();
   }, []);
 
@@ -177,7 +183,7 @@ function MainApp() {
     loadSocketClient().then(() => {
       if (!active) return;
       script = document.createElement('script');
-      script.src = '/app.js'; script.async = true; document.body.appendChild(script);
+      script.src = `/app.js?v=${Date.now()}`; script.async = true; document.body.appendChild(script);
     }).catch(err => { if (active) setError(err.message); });
     return () => { active = false; script?.remove(); delete document.body.dataset.invite; };
   }, []);
@@ -335,7 +341,7 @@ function LegacyRoom() {
       await loadSocketClient();
       if (!active) return;
       script = document.createElement('script');
-      script.src = '/room.js'; script.async = true; document.body.appendChild(script);
+      script.src = `/room.js?v=${Date.now()}`; script.async = true; document.body.appendChild(script);
     })().catch(err => { if (active) setError(err.message); });
     return () => { active = false; script?.remove(); document.body.classList.remove('legacy-room-page'); delete document.body.dataset.roomId; delete document.body.dataset.username; stylesheet.remove(); };
   }, [roomId, username]);
@@ -346,6 +352,7 @@ function App() {
   const isApp = location.pathname === '/app' || location.pathname.startsWith('/invite/');
   const isRoom = location.pathname.startsWith('/room/');
   const [page, setPage] = useState(isApp ? 'loading' : isRoom ? 'room' : 'auth');
+  useEffect(() => { refreshServiceWorker(); }, []);
   useEffect(() => {
     if (!isApp) return;
     api('/api/me').then(({ user }) => setPage(user ? 'app' : 'auth')).catch(() => setPage('auth'));

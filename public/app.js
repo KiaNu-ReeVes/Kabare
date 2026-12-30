@@ -1,5 +1,5 @@
 (() => {
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(registration => registration.update()).catch(() => {});
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const icon = (name, className = '') => `<svg class="ui-icon${className ? ` ${className}` : ''}" aria-hidden="true" focusable="false"><use href="/icons.svg#${name}"></use></svg>`;

@@ -110,17 +110,24 @@
   function canManagePermission(permission) { const server = currentServer(); return Boolean(server && state.me && (server.ownerId === state.me.id || server.roles.some(role => role.permissions?.includes(permission) && server.memberRoleIds?.includes(role.id)))); }
   function canManage() { return ['manageChannels', 'manageRoles', 'manageMembers', 'manageMessages', 'invite'].some(canManagePermission); }
   function setMobileOpen(open) { shell.classList.toggle('view-open', open); }
+  function setAppRoute(path, replace = false) {
+    if (!location.pathname.startsWith('/app') || location.pathname === path) return;
+    history[replace ? 'replaceState' : 'pushState']({}, '', `${path}${location.search}`);
+  }
   function render() {
     renderRail(); renderSidebar(); renderAccount(); renderHeader(); renderFriends(); renderMembers();
     const isFriends = state.mode === 'friends';
     $('#friendsView').hidden = !isFriends; $('#channelView').hidden = isFriends; $('#membersPanel').hidden = isFriends || state.mode === 'dm';
     const voiceRoom = state.mode === 'channel' && state.channel?.type === 'voice';
-    $('#messages').hidden = voiceRoom;
-    $('#typingIndicator').hidden = voiceRoom || $('#typingIndicator').hidden;
-    $('#pinnedWrap').hidden = voiceRoom || $('#pinnedWrap').hidden;
-    $('#replyBanner').hidden = voiceRoom || $('#replyBanner').hidden;
-    $('#messageForm').hidden = voiceRoom;
-    $('.chat-footer-line').hidden = voiceRoom;
+    const emptyServer = state.mode === 'channel' && !state.channel;
+    $('#channelEmptyState').hidden = !emptyServer;
+    $('#emptyCreateChannel').hidden = !canManagePermission('manageChannels');
+    $('#messages').hidden = voiceRoom || emptyServer;
+    $('#typingIndicator').hidden = voiceRoom || emptyServer || $('#typingIndicator').hidden;
+    $('#pinnedWrap').hidden = voiceRoom || emptyServer || $('#pinnedWrap').hidden;
+    $('#replyBanner').hidden = voiceRoom || emptyServer || $('#replyBanner').hidden;
+    $('#messageForm').hidden = voiceRoom || emptyServer;
+    $('.chat-footer-line').hidden = voiceRoom || emptyServer;
     $('#videoStage').classList.toggle('voice-channel-stage', voiceRoom);
     $('#videoStage').classList.toggle('voice-channel-preview', Boolean(state.voiceChannel && !voiceRoom && state.mode === 'channel'));
     $('.main-view').classList.toggle('friends-mode', isFriends || state.mode === 'dm');
@@ -409,6 +416,13 @@
       $$('[data-unblock-user]').forEach(button => button.onclick = async () => { try { await api(`/api/blocks/${button.dataset.unblockUser}`, { method: 'DELETE' }); await refresh(); } catch (e) { toast(e.message, true); } });
       return;
     }
+    if (state.friendTab === 'all' && state.friends.length === 0 && state.servers.length === 0) {
+      $('#friendsContent').innerHTML = `<section class="first-space-empty"><div class="first-space-mark">${icon('users')}</div><span class="first-space-kicker">A FRESH START</span><h2>Your space starts here.</h2><p>Connect with people, create a community, or join one that already exists.</p><div class="first-space-actions"><button class="primary-button" type="button" data-first-action="friend">${icon('user-plus')}<span>Add a friend</span></button><button class="modal-button" type="button" data-first-action="create">${icon('plus')}<span>Create your first server</span></button><button class="modal-button" type="button" data-first-action="join">${icon('globe')}<span>Join a server</span></button></div></section>`;
+      $('[data-first-action="friend"]').onclick = () => $('#friendsAddButton').click();
+      $('[data-first-action="create"]').onclick = () => openSpaceModal('create');
+      $('[data-first-action="join"]').onclick = () => openSpaceModal('join');
+      return;
+    }
     $('#friendsContent').innerHTML = friends.length ? friends.map(user => `<div class="friend-row">${avatar(user)}<div class="friend-row-copy"><strong>${escapeHtml(displayName(user))}</strong><small>@${escapeHtml(user.username)} · ${user.status === 'online' ? 'Online' : 'Offline'}</small></div><div class="friend-actions"><button class="icon-button" data-open-dm="${escapeHtml(user.id)}" title="Message" aria-label="Message">${icon('message-square')}</button><button class="icon-button" data-remove-friend="${escapeHtml(user.id)}" title="Remove friend" aria-label="Remove friend">${icon('x')}</button><button class="icon-button" data-block-user="${escapeHtml(user.id)}" title="Block" aria-label="Block">${icon('shield-ban')}</button></div></div>`).join('') : `<div class="friends-empty"><div class="empty-mark">${icon('users')}</div><h2>${state.friendTab === 'online' ? 'No friends online' : 'You have not added any friends yet'}</h2><p>Find a friend by username and start a conversation.</p></div>`;
     $$('[data-open-dm]').forEach(button => button.onclick = () => openDmWith(button.dataset.openDm));
     $$('[data-remove-friend]').forEach(button => button.onclick = async () => { try { await api(`/api/friends/${button.dataset.removeFriend}`, { method: 'DELETE' }); await refresh(); } catch (e) { toast(e.message, true); } });
@@ -490,7 +504,7 @@
     if (state.dm) state.socket.emit('leaveDm', { dmId: state.dm.id });
     state.server = server; state.dm = null; state.mode = 'channel';
     const first = server.channels.find(channel => channel.type === 'text'); if (first) return selectChannel(first.id);
-    state.channel = null; state.messages = []; render(); setMobileOpen(true);
+    state.channel = null; state.messages = []; setAppRoute(`/app/servers/${encodeURIComponent(server.id)}`); render(); setMobileOpen(true);
   }
   async function markChannelRead(channelId, lastMessageId) {
     const channel = currentServer()?.channels.find(item => item.id === channelId); if (!channel) return;
@@ -507,6 +521,7 @@
     if (state.channel && state.channel.id !== state.voiceChannel?.id) state.socket.emit('leaveChannel', { channelId: state.channel.id });
     if (state.dm) state.socket.emit('leaveDm', { dmId: state.dm.id });
     state.channel = channel; state.dm = null; state.mode = 'channel'; state.messages = []; state.pinnedMessages = []; state.history = { kind: 'channel', id: channelId, hasBefore: true, hasAfter: false, loading: false }; state.replyTo = null; $('#replyBanner').hidden = true;
+    setAppRoute(`/app/channels/${encodeURIComponent(channelId)}`);
     render(); setMobileOpen(true);
     state.socket.emit('joinChannel', { channelId }, async payload => { if (payload?.error) return toast(payload.error, true); if (state.channel?.id !== channelId) return; state.messages = payload.messages || []; state.history.hasBefore = state.messages.length >= 50; render(); if (focusMessageId) await focusSearchMessage('channel', channelId, focusMessageId); });
     await loadPinned();
@@ -548,7 +563,7 @@
     const dm = state.dms.find(item => item.id === dmId); if (!dm) return;
     if (state.channel && state.channel.id !== state.voiceChannel?.id) state.socket.emit('leaveChannel', { channelId: state.channel.id });
     if (state.dm && state.dm.id !== dm.id) state.socket.emit('leaveDm', { dmId: state.dm.id });
-    state.dm = dm; state.channel = null; state.mode = 'dm'; state.messages = []; state.history = { kind: 'dm', id: dmId, hasBefore: true, hasAfter: false, loading: false }; state.replyTo = null; $('#replyBanner').hidden = true; render(); setMobileOpen(true);
+    state.dm = dm; state.channel = null; state.mode = 'dm'; state.messages = []; state.history = { kind: 'dm', id: dmId, hasBefore: true, hasAfter: false, loading: false }; state.replyTo = null; $('#replyBanner').hidden = true; setAppRoute(`/app/dms/${encodeURIComponent(dmId)}`); render(); setMobileOpen(true);
     state.socket.emit('joinDm', { dmId }, async payload => { if (payload?.error) return toast(payload.error, true); if (state.dm?.id !== dmId) return; state.messages = payload.messages || []; state.history.hasBefore = state.messages.length >= 50; renderMessages(); if (focusMessageId) await focusSearchMessage('dm', dmId, focusMessageId); markDmRead(dmId, state.messages.at(-1)?.id); });
   }
   async function loadHistory(direction) {
@@ -610,6 +625,7 @@
         if (state.channel && state.channel.id !== channel.id) state.socket.emit('leaveChannel', { channelId: state.channel.id });
         if (state.dm) state.socket.emit('leaveDm', { dmId: state.dm.id });
         state.channel = channel; state.dm = null; state.mode = 'channel'; state.messages = [];
+        setAppRoute(`/app/channels/${encodeURIComponent(channel.id)}`);
         render();
         $('#messages').replaceChildren();
       }
@@ -625,7 +641,7 @@
       if (state.dm) state.socket.emit('leaveDm', { dmId: state.dm.id });
       state.voiceMembersByChannel.set(channelId, []);
       state.channel = channel; state.dm = null; state.mode = 'channel'; state.messages = [];
-      state.callDmId = null; state.voiceChannel = channel; render();
+      state.callDmId = null; state.voiceChannel = channel; setAppRoute(`/app/channels/${encodeURIComponent(channel.id)}`); render();
       $('#messages').replaceChildren();
       state.socket.emit('joinChannel', { channelId }, async payload => {
         if (payload?.error) { await leaveVoice(); return toast(payload.error, true); }
@@ -894,7 +910,7 @@
     publishVoiceMediaState();
   }
 
-  const openFriends = () => { if (state.channel && state.channel.id !== state.voiceChannel?.id) state.socket.emit('leaveChannel', { channelId: state.channel.id }); if (state.dm) state.socket.emit('leaveDm', { dmId: state.dm.id }); state.mode = 'friends'; state.channel = null; state.dm = null; render(); setMobileOpen(true); };
+  const openFriends = () => { if (state.channel && state.channel.id !== state.voiceChannel?.id) state.socket.emit('leaveChannel', { channelId: state.channel.id }); if (state.dm) state.socket.emit('leaveDm', { dmId: state.dm.id }); state.mode = 'friends'; state.channel = null; state.dm = null; setAppRoute('/app/friends'); render(); setMobileOpen(true); };
   $('#friendsNav').onclick = openFriends;
   $('.brand-mark').onclick = event => { event.preventDefault(); openFriends(); };
   $('#friendsAddButton').onclick = $('#addFriendButton').onclick = () => openModal('Add friend', 'Enter your friend’s exact username.', field('Username', 'username', 'e.g. arman'), 'Send request', async form => { await api('/api/friends', { method: 'POST', body: json({ username: form.get('username') }) }); toast('Friend request sent.'); });
@@ -903,12 +919,22 @@
     const options = state.friends.map(user => `<label class="role-item"><input type="checkbox" name="memberId" value="${escapeHtml(user.id)}">${avatar(user)}<strong>${escapeHtml(displayName(user))}</strong></label>`).join('');
     openModal('Group chat', 'Choose two or more friends.', `<label class="field-label">Group name<input class="modal-input" name="name" maxlength="50" placeholder="Optional"></label><div class="role-list">${options}</div>`, 'Start thread', async form => { const memberIds = form.getAll('memberId'); if (memberIds.length < 2) throw new Error('Choose at least two friends.'); const data = await api('/api/dms', { method: 'POST', body: json({ memberIds, name: form.get('name') }) }); await refresh(); await selectDm(data.dm.id); toast('Group chat created.'); });
   };
-  $('#addServerButton').onclick = () => {
-    openModal('New space', 'Create a server or join a community with an invite.', `<button id="newServerButton" class="modal-button primary" type="button">Create server</button><label class="field-label">Invite code<input id="inviteCodeInput" class="modal-input" placeholder="Enter an invite code"></label><div class="modal-actions"><button id="joinInviteButton" class="modal-button" type="button">Join server</button></div>`);
-    $('#newServerButton').onclick = () => openModal('Create server', 'Create a new space for your community.', field('Server name', 'name', 'e.g. Studio North') + `<label class="field-label">Description<textarea name="description" class="modal-textarea" placeholder="About this space"></textarea></label>`, 'Create server', async form => { const data = await api('/api/servers', { method: 'POST', body: json({ name: form.get('name'), description: form.get('description') }) }); await refresh(); await selectServer(data.server.id); toast('Server created.'); });
+  function createServerPrompt() {
+    openModal('Create server', 'Create a new space for your community.', field('Server name', 'name', 'e.g. Studio North') + `<label class="field-label">Description<textarea name="description" class="modal-textarea" placeholder="About this space"></textarea></label>`, 'Create server', async form => { const data = await api('/api/servers', { method: 'POST', body: json({ name: form.get('name'), description: form.get('description') }) }); await refresh(); await selectServer(data.server.id); toast('Server created.'); });
+  }
+  function joinServerPrompt() {
+    openModal('Join a server', 'Enter an invite code or paste an invite link.', `<label class="field-label">Invite code or link<input id="inviteCodeInput" class="modal-input" placeholder="Invite code"></label><div class="modal-actions"><button id="joinInviteButton" class="modal-button primary" type="button">Continue</button></div>`);
     $('#joinInviteButton').onclick = () => { const code = $('#inviteCodeInput').value.trim().split(/[/?#]/).filter(Boolean).at(-1); if (!code) return toast('Enter an invite code.', true); location.href = `/invite/${encodeURIComponent(code)}`; };
-  };
-  $('#addTextChannel').onclick = () => createChannel('text'); $('#addVoiceChannel').onclick = () => createChannel('voice');
+  }
+  function openSpaceModal(mode = 'choose') {
+    if (mode === 'create') return createServerPrompt();
+    if (mode === 'join') return joinServerPrompt();
+    openModal('New space', 'Create a server or join a community with an invite.', `<div class="space-choice-actions"><button id="newServerButton" class="modal-button primary" type="button">Create server</button><button id="joinServerButton" class="modal-button" type="button">Join with an invite</button></div>`);
+    $('#newServerButton').onclick = createServerPrompt;
+    $('#joinServerButton').onclick = joinServerPrompt;
+  }
+  $('#addServerButton').onclick = () => openSpaceModal();
+  $('#addTextChannel').onclick = () => createChannel('text'); $('#emptyCreateChannel').onclick = () => $('#addTextChannel').click(); $('#addVoiceChannel').onclick = () => createChannel('voice');
   $('#addTextCategory').onclick = () => createCategory('text'); $('#addVoiceCategory').onclick = () => createCategory('voice');
   function createCategory(type) {
     if (!state.server) return;
@@ -1144,6 +1170,11 @@
     modal.addEventListener('close', () => URL.revokeObjectURL(objectUrl), { once: true });
   }
   function openAccountSettings() {
+    const returnPath = location.pathname === '/app/settings' ? '/app/friends' : location.pathname;
+    setAppRoute('/app/settings');
+    $('#modal').addEventListener('close', () => {
+      if (location.pathname === '/app/settings') history.replaceState({}, '', `${returnPath}${location.search}`);
+    }, { once: true });
     const prefs = state.settings.notifications || {};
     const notificationOptions = `<div class="notification-settings"><strong>Notifications</strong><label><input type="checkbox" name="mentionToasts" ${prefs.mentionToasts === false ? '' : 'checked'}> In-app mention notifications</label><label><input type="checkbox" name="callToasts" ${prefs.callToasts === false ? '' : 'checked'}> Incoming call notifications</label><label><input type="checkbox" name="desktopNotifications" ${prefs.desktopNotifications ? 'checked' : ''}> Desktop notifications for mentions and calls</label><small>Desktop notifications require browser permission.</small></div>`;
     const accountSettings = `<div class="settings-layout"><nav class="settings-nav" aria-label="Account settings sections"><a href="#settings-profile" aria-current="location">Profile</a><a href="#settings-preferences">Preferences</a></nav><div class="settings-main"><section id="settings-profile" class="settings-section"><h3>Profile</h3><p>Choose how people see you across KAVARE.</p>${field('Display name', 'displayName', '', 'text', displayName(state.me))}<label class="field-label">Profile picture<input class="modal-input avatar-file-input" name="avatarFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></label><small class="avatar-file-note">PNG, JPEG, GIF, or WebP · up to 2 MB</small><label class="field-label">About me<textarea class="modal-textarea" name="about">${escapeHtml(state.me.about || '')}</textarea></label><label class="field-label">Status<select name="status" class="modal-select"><option value="online">Online</option><option value="idle">Idle</option><option value="dnd">Do not disturb</option><option value="invisible">Invisible</option></select></label><div class="modal-actions"><button id="logoutButton" type="button" class="modal-button danger">Sign out</button></div></section><section id="settings-preferences" class="settings-section"><h3>Preferences</h3><p>Control the notifications you receive.</p>${notificationOptions}</section></div></div>`;
@@ -1161,7 +1192,7 @@
     }));
     const status = $('select[name=status]', modalContent); if (status) status.value = state.me.availability || state.me.status || 'online';
     $('input[name=avatarFile]', modalContent).onchange = event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) openAvatarCropper(file); };
-    $('#logoutButton').onclick = async () => { await api('/api/auth/logout', { method: 'POST', body: '{}' }); location.href = '/'; };
+    $('#logoutButton').onclick = async () => { try { await api('/api/auth/logout', { method: 'POST', body: '{}' }); location.href = '/app'; } catch (error) { toast(error.message, true); } };
   }
   $('#userSettingsButton').onclick = $('#accountMenuButton').onclick = openAccountSettings;
   $('#messageForm').onsubmit = async event => { event.preventDefault(); const text = $('#messageInput').value.trim(); if (!text) return; try { const payload = { text, replyTo: state.replyTo?.id }; if (state.mode === 'dm' && state.dm) await api(`/api/dms/${state.dm.id}/messages`, { method: 'POST', body: json(payload) }); else if (state.mode === 'channel' && state.channel?.type === 'text') await api(`/api/channels/${state.channel.id}/messages`, { method: 'POST', body: json(payload) }); else return toast('Choose a text channel to send a message.', true); $('#messageInput').value = ''; state.replyTo = null; $('#replyBanner').hidden = true; } catch (e) { toast(e.message, true); } };
@@ -1458,8 +1489,33 @@
     try { await entry.pc.addIceCandidate(candidate); } catch { /* late candidate */ }
   });
   observeVoiceStage();
+  async function restoreAppPath() {
+    const parts = location.pathname.split('/').filter(Boolean).map(part => { try { return decodeURIComponent(part); } catch { return part; } });
+    const section = parts[1];
+    if (section === 'friends' || !section) { openFriends(); return; }
+    if (section === 'settings') {
+      if (state.channel && state.channel.id !== state.voiceChannel?.id) state.socket.emit('leaveChannel', { channelId: state.channel.id });
+      if (state.dm) state.socket.emit('leaveDm', { dmId: state.dm.id });
+      state.mode = 'friends'; state.server = null; state.channel = null; state.dm = null; render(); openAccountSettings(); return;
+    }
+    if (section === 'channels' && parts[2]) {
+      const server = state.servers.find(item => item.channels.some(channel => channel.id === parts[2]));
+      if (server) { state.server = server; await selectChannel(parts[2]); return; }
+    }
+    if (section === 'dms' && parts[2] && state.dms.some(dm => dm.id === parts[2])) { await selectDm(parts[2]); return; }
+    if (section === 'servers' && parts[2] && state.servers.some(server => server.id === parts[2])) { await selectServer(parts[2]); return; }
+    state.mode = 'friends'; state.server = null; state.channel = null; state.dm = null;
+    history.replaceState({}, '', `/app/friends${location.search}`);
+    render();
+  }
+  window.addEventListener('popstate', () => { restoreAppPath().catch(error => toast(error.message, true)); });
   (async () => {
-    try { await refresh(); const inviteCode = document.body.dataset.invite; if (inviteCode) { const joined = await api(`/api/invites/${encodeURIComponent(inviteCode)}/join`, { method: 'POST', body: '{}' }); await refresh(); await selectServer(joined.serverId); history.replaceState({}, '', '/app'); toast('You joined the server.'); } else if (state.servers[0]) await selectServer(state.servers[0].id); else { state.mode = 'friends'; render(); } }
-    catch (e) { toast(e.message, true); if (e.message.includes('Sign in to continue')) location.href = '/'; }
+    try {
+      await refresh();
+      const inviteCode = document.body.dataset.invite;
+      if (inviteCode) { const joined = await api(`/api/invites/${encodeURIComponent(inviteCode)}/join`, { method: 'POST', body: '{}' }); await refresh(); history.replaceState({}, '', `/app/servers/${encodeURIComponent(joined.serverId)}`); await selectServer(joined.serverId); toast('You joined the server.'); }
+      else await restoreAppPath();
+    }
+    catch (e) { toast(e.message, true); if (e.message.includes('Sign in to continue')) location.href = '/app'; }
   })();
 })();

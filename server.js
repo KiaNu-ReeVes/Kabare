@@ -4,7 +4,7 @@ const { Server } = require('socket.io');
 const path = require('path');
 const fs = require('node:fs/promises');
 const platformStore = require('./lib/platform-store');
-const { installPlatform, seedDefaultServer } = require('./lib/platform');
+const { installPlatform } = require('./lib/platform');
 const database = require('./lib/db');
 const legacyRoomMessages = require('./lib/repositories/legacy-room-message-repository');
 const userRepository = require('./lib/repositories/user-repository');
@@ -84,10 +84,20 @@ async function initStorage() {
     platformStore.replaceUsersProjection(await userRepository.listIdentityProjection());
     platformStore.replaceSocialProjection(await socialRepository.loadProjection());
     platformStore.replaceDirectMessagesProjection(await directMessageRepository.listAll());
-    await seedDefaultServer();
 }
 
 app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'dist', 'index.html'));
+});
+
+// The client handles authentication after it opens the same app shell.
+// Keep nested application paths directly reachable after refresh.
+app.get(/^\/app(?:\/.*)?$/, (_req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'dist', 'index.html'));
+});
+
+// Existing invite URLs continue to use the in-app authentication gateway.
+app.get('/invite/:code', (_req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'dist', 'index.html'));
 });
 

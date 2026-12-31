@@ -58,6 +58,7 @@ function AuthPage() {
   const [username, setUsername] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const registering = mode === 'register';
@@ -72,35 +73,41 @@ function AuthPage() {
       await api(`/api/auth/${mode}`, { method: 'POST', body: JSON.stringify(payload) });
       const invite = new URLSearchParams(location.search).get('invite');
       const pathInvite = location.pathname.startsWith('/invite/') ? location.pathname.split('/').pop() : '';
-      location.assign(invite || pathInvite ? `/invite/${encodeURIComponent(invite || pathInvite)}` : '/app');
+      const returnPath = location.pathname.startsWith('/app/') ? location.pathname : '/app';
+      location.assign(invite || pathInvite ? `/invite/${encodeURIComponent(invite || pathInvite)}` : returnPath);
     } catch (err) {
       setError(err.message || 'Could not connect to the server.'); setBusy(false);
     }
   }
 
-  useEffect(() => {
-    const stylesheet = document.createElement('link');
-    stylesheet.rel = 'stylesheet';
-    stylesheet.href = '/landing.css';
-    document.head.appendChild(stylesheet);
-    return () => stylesheet.remove();
-  }, []);
+  return <main className="auth-page">
+    <a className="auth-brand" href="/" aria-label="KAVARE homepage"><span className="auth-mark">K</span><span>KAVARE</span></a>
+    <section className="auth-card" aria-labelledby="join-title">
+      <div className="auth-card-heading"><span className="auth-card-icon"><Icon name={registering ? 'users' : 'message-circle'} /></span><div><h1 id="join-title">{registering ? 'Your people are one step away.' : 'Welcome back.'}</h1><p>{registering ? 'Create your account and start your own space.' : 'Sign in to continue to your conversations.'}</p></div></div>
+      <div className="auth-tabs" role="tablist" aria-label="Sign in or create an account"><button type="button" role="tab" aria-selected={!registering} className={`auth-tab ${!registering ? 'active' : ''}`} onClick={() => { setMode('login'); setError(''); }}>Sign in</button><button type="button" role="tab" aria-selected={registering} className={`auth-tab ${registering ? 'active' : ''}`} onClick={() => { setMode('register'); setError(''); }}>Create account</button></div>
+      {error && <p className="auth-error visible" role="alert">{error}</p>}
+      <form className="auth-form" onSubmit={submit}>
+        {registering && <div><label htmlFor="username">Username</label><div className="input-wrap"><span className="symbol"><Icon name="user" /></span><input id="username" value={username} onChange={e => setUsername(e.target.value)} placeholder="Choose a username" maxLength="32" autoComplete="username" required /></div></div>}
+        <div><label htmlFor="identifier">{registering ? 'Email' : 'Email or username'}</label><div className="input-wrap"><span className="symbol"><Icon name="mail" /></span><input id="identifier" value={identifier} onChange={e => setIdentifier(e.target.value)} type={registering ? 'email' : 'text'} placeholder={registering ? 'name@example.com' : 'Email or username'} maxLength="254" autoComplete={registering ? 'email' : 'username'} required /></div></div>
+        <div><label htmlFor="password">Password</label><div className="input-wrap"><span className="symbol"><Icon name="lock" /></span><input id="password" value={password} onChange={e => setPassword(e.target.value)} type={showPassword ? 'text' : 'password'} placeholder={registering ? 'At least 8 characters' : 'Enter your password'} minLength="8" maxLength="200" autoComplete={registering ? 'new-password' : 'current-password'} required /><button className="password-toggle" type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} title={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? 'Hide' : 'Show'}</button></div></div>
+        <button className="join-button" type="submit" disabled={busy}><span>{busy ? 'Please wait…' : registering ? 'Create account' : 'Sign in'}</span><Icon name="arrow-up-right" /></button>
+      </form>
+      <p className="auth-alt">By continuing, you agree to keep your community welcoming.</p>
+    </section>
+    <a className="auth-back-link" href="/">Back to KAVARE homepage <Icon name="arrow-up-right" /></a>
+  </main>;
+}
 
-  return <div className="shell">
-    <header><div className="brand"><div className="mark">K</div><span>KAVARE</span></div><div className="header-note"><span className="live" />A place to talk and play</div></header>
-    <main>
-      <section className="copy"><div className="eyebrow">Community, your way</div><h1>Your people.<br /><span>Every day, together.</span></h1><p>Make a comfortable space for your friends. Talk, play, and share the moments that matter.</p><div className="features"><div className="feature"><Icon name="headphones" /> Voice and video chat</div><div className="feature"><Icon name="monitor-up" /> Screen sharing</div><div className="feature"><Icon name="message-circle" /> Always-on chat</div></div></section>
-      <section className="join-card" aria-labelledby="join-title"><div className="card-heading"><div><h2 id="join-title">{registering ? 'Welcome to KAVARE' : 'Welcome back'}</h2><p>{registering ? 'Create an account and find your people.' : 'Sign in to KAVARE and pick up where you left off.'}</p></div><div className="card-icon"><Icon name="sparkles" /></div></div>
-        <div className="auth-tabs" role="tablist" aria-label="Sign in or create an account"><button type="button" role="tab" aria-selected={!registering} className={`auth-tab ${!registering ? 'active' : ''}`} onClick={() => { setMode('login'); setError(''); }}>Sign in</button><button type="button" role="tab" aria-selected={registering} className={`auth-tab ${registering ? 'active' : ''}`} onClick={() => { setMode('register'); setError(''); }}>Create account</button></div>
-        {error && <p className="auth-error visible" role="alert">{error}</p>}
-        <form className="auth-form" onSubmit={submit}>
-          {registering && <div><label htmlFor="username">Username</label><div className="input-wrap"><span className="symbol"><Icon name="user" /></span><input id="username" value={username} onChange={e => setUsername(e.target.value)} placeholder="e.g. arya" maxLength="32" autoComplete="username" required /></div></div>}
-          <label htmlFor="identifier">{registering ? 'Email' : 'Email or username'}</label><div className="input-wrap"><span className="symbol"><Icon name="mail" /></span><input id="identifier" value={identifier} onChange={e => setIdentifier(e.target.value)} type={registering ? 'email' : 'text'} placeholder={registering ? 'name@example.com' : 'Email or username'} maxLength="254" autoComplete={registering ? 'email' : 'username'} required /></div>
-          <label htmlFor="password">Password</label><div className="input-wrap"><span className="symbol"><Icon name="lock" /></span><input id="password" value={password} onChange={e => setPassword(e.target.value)} type="password" placeholder="At least 8 characters" minLength="8" maxLength="200" autoComplete={registering ? 'new-password' : 'current-password'} required /></div>
-          <button className="join-button" type="submit" disabled={busy}><span>{busy ? 'Please wait…' : registering ? 'Create account' : 'Sign in to KAVARE'}</span><Icon name="arrow-up-right" /></button>
-        </form><p className="auth-alt">Your account is protected with an encrypted password</p>
+function PublicHome() {
+  return <div className="public-home">
+    <header className="public-header"><a className="public-brand" href="/" aria-label="KAVARE home"><span className="auth-mark">K</span><span>KAVARE</span></a><a className="public-open-link" href="/app">Open KAVARE <Icon name="arrow-up-right" /></a></header>
+    <main className="public-main">
+      <section className="public-hero"><div className="public-copy"><span className="public-eyebrow"><i /> A place for your people</span><h1>Make room<br />for the <em>conversation.</em></h1><p>KAVARE brings your communities, messages, voice, and video together in a space you shape yourself.</p><div className="public-actions"><a className="public-primary" href="/app">Open KAVARE <Icon name="arrow-up-right" /></a><a className="public-secondary" href="#what-you-can-do">Learn more <Icon name="arrow-down" /></a></div></div>
+        <div className="public-art" aria-hidden="true"><div className="public-orbit orbit-one" /><div className="public-orbit orbit-two" /><div className="public-core"><span>K</span></div><div className="public-note note-community"><Icon name="users" /><span>Communities</span></div><div className="public-note note-chat"><Icon name="message-circle" /><span>Messages</span></div><div className="public-note note-voice"><Icon name="headphones" /><span>Voice &amp; video</span></div></div>
       </section>
-    </main><footer className="bottom"><span>© KAVARE · Make room for the conversation</span><span className="status"><i className="live" /><b>Ready when you are</b></span></footer>
+      <section id="what-you-can-do" className="public-features"><div><span>01</span><h2>Build a community</h2><p>Create a space around the people and interests you share.</p></div><div><span>02</span><h2>Keep talking</h2><p>Move between direct messages and organized text channels.</p></div><div><span>03</span><h2>Be there together</h2><p>Meet in voice and video, and share what is on your screen.</p></div></section>
+    </main>
+    <footer className="public-footer"><span>© KAVARE</span><span>Make room for the conversation.</span></footer>
   </div>;
 }
 
@@ -163,6 +170,7 @@ function AppShell() {
       </section>
       <section id="channelView" className="channel-view">
         <div id="dmCallInvite" className="dm-call-invite" hidden><span id="dmCallInviteText">Incoming call</span><button id="acceptDmCall" className="modal-button primary" type="button">Join</button><button id="declineDmCall" className="modal-button danger" type="button">Decline</button></div>
+        <section id="channelEmptyState" className="channel-empty-state" hidden><div className="channel-empty-mark"><Icon name="message-square" /></div><h2>This server is ready for its first channel.</h2><p>Create a text channel to start the conversation.</p><button id="emptyCreateChannel" className="primary-button" type="button"><Icon name="plus" />Create a text channel</button></section>
         <section id="videoStage" className="video-stage" aria-label="Voice room" hidden>
           <header className="voice-room-header">
             <div className="voice-room-heading"><span className="voice-room-live-dot" /><div><h2 id="voiceRoomTitle">Voice channel</h2><p><span id="voiceRoomCount">0 participants</span><span className="voice-room-separator">·</span><span id="voiceRoomStatus">Connected</span></p></div></div>
@@ -386,9 +394,9 @@ function LegacyRoom() {
 }
 
 function App() {
-  const isApp = location.pathname === '/app' || location.pathname.startsWith('/invite/');
+  const isApp = location.pathname === '/app' || location.pathname.startsWith('/app/') || location.pathname.startsWith('/invite/');
   const isRoom = location.pathname.startsWith('/room/');
-  const [page, setPage] = useState(isApp ? 'loading' : isRoom ? 'room' : 'auth');
+  const [page, setPage] = useState(isApp ? 'loading' : isRoom ? 'room' : 'home');
   const [updateReady, setUpdateReady] = useState(false);
   useEffect(() => { refreshServiceWorker(); }, []);
   useEffect(() => {
@@ -402,7 +410,7 @@ function App() {
   }, [isApp]);
   return <>
     {updateReady && <button className="app-update-banner" type="button" onClick={() => location.reload()}>A new version is ready. Reload to update.</button>}
-    {page === 'loading' ? <div className="react-loading">KAVARE</div> : page === 'app' ? <MainApp /> : page === 'room' ? <LegacyRoom /> : <AuthPage />}
+    {page === 'loading' ? <div className="react-loading">KAVARE</div> : page === 'app' ? <MainApp /> : page === 'room' ? <LegacyRoom /> : page === 'auth' ? <AuthPage /> : <PublicHome />}
   </>;
 }
 

@@ -298,7 +298,60 @@ input:focus-visible,textarea:focus-visible,select:focus-visible { border-color: 
 .voice-card-member i .ui-icon { width: 11px; height: 11px; }
 .voice-channel-stage .voice-room-header,.voice-channel-stage .voice-control-dock { box-shadow: 0 1px 0 #0001; }
 .private-call-stage .voice-room-header { min-height: 62px; }
+
+/* Keep an active voice room visible above text chat without taking over the page. */
+.video-stage.voice-channel-preview {
+  flex: none;
+  width: 100%;
+  height: clamp(176px, 30dvh, 288px);
+  min-height: 0;
+  max-height: 38%;
+  border-bottom: 1px solid var(--border);
+  background: radial-gradient(ellipse at 50% 0%, #17352d 0%, var(--background) 72%);
+}
+.voice-channel-preview .voice-room-header { min-height: 48px; gap: 8px; padding: 7px clamp(12px, 2vw, 24px); background: #11161cdd; }
+.voice-channel-preview .voice-room-heading { gap: 8px; }
+.voice-channel-preview .voice-room-heading h2 { font-size: 13px; }
+.voice-channel-preview .voice-room-heading p { margin-top: 2px; font-size: 10px; }
+.voice-channel-preview .voice-room-live-dot { width: 7px; height: 7px; }
+.voice-channel-preview .voice-room-header-channel { padding: 5px 8px; font-size: 10px; }
+.voice-channel-preview .voice-stage-content { gap: 6px; padding: 8px clamp(10px, 1.5vw, 18px); }
+.voice-channel-preview .voice-stage-content > .video-grid { gap: 7px; align-content: stretch; justify-content: stretch; overflow: auto hidden; grid-auto-rows: minmax(0, 1fr); scrollbar-width: thin; }
+.voice-channel-preview .voice-stage-tile { border-radius: 9px; }
+.voice-channel-preview .voice-stage-avatar { width: clamp(38px, 5vw, 66px); }
+.voice-channel-preview .voice-stage-face { font-size: clamp(17px, 2.4vw, 27px); }
+.voice-channel-preview .voice-stage-meta { min-height: 34px; gap: 6px; padding: 4px 7px; }
+.voice-channel-preview .voice-stage-name { font-size: 11px; }
+.voice-channel-preview .voice-stage-badge { width: 22px; height: 22px; border-radius: 6px; }
+.voice-channel-preview .voice-control-dock { min-height: 48px; gap: 4px; padding: 4px 8px max(4px, env(safe-area-inset-bottom)); }
+.voice-channel-preview .voice-dock-control { min-width: 54px; min-height: 38px; gap: 2px; padding: 3px 7px; }
+.voice-channel-preview .voice-dock-control .ui-icon { width: 16px; height: 16px; }
+.voice-channel-preview .voice-dock-control span { font-size: 9px; }
+
+/* A clearer compact connection card in the server sidebar. */
+.voice-card { position: relative; overflow: hidden; border-color: color-mix(in srgb, var(--primary) 18%, var(--border)); background: linear-gradient(145deg, color-mix(in srgb, var(--primary) 6%, var(--surface-elevated)), var(--surface-elevated) 58%); box-shadow: 0 8px 22px #00000018; }
+.voice-card::before { position: absolute; inset: 0 auto 0 0; width: 2px; background: var(--primary); content: ""; opacity: .7; }
+.voice-card-top { min-height: 30px; }
+.voice-card-icon { box-shadow: inset 0 0 0 1px #22ceba14; }
+.voice-card-heading strong { max-width: 100%; }
+.voice-card-top button { width: 28px; height: 28px; display: grid; flex: none; place-items: center; border-radius: 7px; }
+.voice-card-top button:hover { background: var(--surface-hover); color: var(--primary); }
+.voice-card-members { margin: 8px 0; padding: 6px; border: 1px solid color-mix(in srgb, var(--border) 72%, transparent); border-radius: 8px; background: #080c101c; }
+.voice-card-member { min-height: 30px; padding: 3px 5px; }
+.voice-card-member > span:nth-child(2) { font-size: 10px; }
+.voice-card-controls button { min-height: 33px; background: color-mix(in srgb, var(--surface) 72%, transparent); }
+.voice-card-controls button:hover { border-color: color-mix(in srgb, var(--primary) 35%, var(--border)); background: var(--surface-hover); color: var(--text-primary); }
+
 @media (max-width: 760px) {
+  .video-stage.voice-channel-preview { height: clamp(160px, 27dvh, 230px); max-height: 36%; }
+  .voice-channel-preview .voice-stage-content { padding: 6px 8px; }
+  .voice-channel-preview .voice-room-header-channel { max-width: 34vw; }
+  .voice-channel-preview .voice-room-header-channel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .voice-channel-preview .voice-control-dock { min-height: 44px; flex-wrap: nowrap; }
+  .voice-channel-preview .voice-dock-control { min-width: 42px; min-height: 34px; }
+  .voice-channel-preview .voice-dock-control span { display: none; }
+  .voice-channel-preview .voice-dock-divider { height: 20px; margin-inline: 2px; }
+  .voice-card { margin-inline: 6px; }
   .voice-room-header { min-height: 64px; padding-inline: 14px; }
   .voice-room-heading h2 { font-size: 15px; }
   .voice-stage-content { padding: 12px; }
@@ -313,6 +366,12 @@ input:focus-visible,textarea:focus-visible,select:focus-visible { border-color: 
   .voice-stage-content.is-presenting > .video-grid { height: min(21vh, 180px); min-height: 110px; grid-auto-columns: minmax(150px, 190px); }
 }
 @media (max-width: 440px) {
+  .video-stage.voice-channel-preview { height: clamp(148px, 25dvh, 194px); }
+  .voice-channel-preview .voice-stage-meta { min-height: 30px; }
+  .voice-channel-preview .voice-stage-name { font-size: 10px; }
+  .voice-channel-preview .voice-stage-badge { width: 19px; height: 19px; }
+  .voice-channel-preview .voice-control-dock { gap: 2px; }
+  .voice-channel-preview .voice-dock-control { min-width: 34px; }
   .voice-room-header-channel { max-width: 40vw; overflow: hidden; }
   .voice-room-header-channel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .voice-control-dock { flex-wrap: wrap; }
@@ -320,6 +379,11 @@ input:focus-visible,textarea:focus-visible,select:focus-visible { border-color: 
   .voice-dock-control span { font-size: 8px; }
   .voice-dock-control.danger { margin-inline-start: 2px; }
   .video-stage.private-call-stage { min-height: 320px; }
+}
+@media (max-height: 620px) {
+  .video-stage.voice-channel-preview { height: clamp(138px, 34dvh, 210px); }
+  .voice-channel-preview .voice-room-header { min-height: 42px; }
+  .voice-channel-preview .voice-control-dock { min-height: 40px; }
 }
 
 .settings-modal { width: min(860px, calc(100vw - 36px)); }

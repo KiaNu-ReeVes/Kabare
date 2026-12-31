@@ -122,6 +122,7 @@
     $('#messageForm').hidden = voiceRoom;
     $('.chat-footer-line').hidden = voiceRoom;
     $('#videoStage').classList.toggle('voice-channel-stage', voiceRoom);
+    $('#videoStage').classList.toggle('voice-channel-preview', Boolean(state.voiceChannel && !voiceRoom && state.mode === 'channel'));
     $('.main-view').classList.toggle('friends-mode', isFriends || state.mode === 'dm');
     if (state.mode === 'channel' && state.channel?.type === 'text') renderMessages();
     if (state.mode === 'channel' && state.channel?.type === 'voice') renderVoiceMembers();
@@ -222,6 +223,7 @@
     $('#videoStage').hidden = !(state.voiceChannel || state.callDmId);
     $('#videoStage').classList.toggle('voice-channel-stage', Boolean(state.voiceChannel));
     $('#videoStage').classList.toggle('private-call-stage', Boolean(state.callDmId));
+    $('#videoStage').classList.toggle('voice-channel-preview', Boolean(state.voiceChannel && !(state.mode === 'channel' && state.channel?.type === 'voice') && state.mode === 'channel'));
   }
   function renderMembers() {
     const server = currentServer(); const members = server?.members || [];
@@ -316,7 +318,9 @@
     const presenting = !$('#voicePresentation').hidden;
     const rows = Math.max(1, Math.ceil(count / columns));
     grid.style.gridTemplateColumns = presenting ? 'none' : count === 1 ? 'minmax(0, var(--voice-single-max, 860px))' : `repeat(${columns}, minmax(0, 1fr))`;
-      grid.style.gridTemplateRows = presenting ? 'minmax(0, 1fr)' : `repeat(${rows}, minmax(${matchMedia('(max-width: 760px)').matches ? 130 : 170}px, 1fr))`;
+    const preview = $('#videoStage').classList.contains('voice-channel-preview');
+    const minTileHeight = preview ? (matchMedia('(max-width: 760px)').matches ? 76 : 96) : (matchMedia('(max-width: 760px)').matches ? 130 : 170);
+    grid.style.gridTemplateRows = presenting ? 'minmax(0, 1fr)' : `repeat(${rows}, minmax(${minTileHeight}px, 1fr))`;
     grid.style.setProperty('--voice-columns', String(columns));
     grid.style.setProperty('--voice-single-max', `${Math.min(900, width, height * 1.6)}px`);
   }
@@ -600,7 +604,17 @@
   }
   async function joinVoice(channelId) {
     const channel = currentServer()?.channels.find(item => item.id === channelId); if (!channel) return;
-    if (state.voiceChannel?.id === channel.id) return;
+    if (state.voiceChannel?.id === channel.id) {
+      // Reopening the room you are already connected to should restore its dedicated stage.
+      if (state.mode !== 'channel' || state.channel?.id !== channel.id) {
+        if (state.channel && state.channel.id !== channel.id) state.socket.emit('leaveChannel', { channelId: state.channel.id });
+        if (state.dm) state.socket.emit('leaveDm', { dmId: state.dm.id });
+        state.channel = channel; state.dm = null; state.mode = 'channel'; state.messages = [];
+        render();
+        $('#messages').replaceChildren();
+      }
+      return;
+    }
     await leaveVoice();
     try {
       await loadIceServers();
